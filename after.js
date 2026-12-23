@@ -43,3 +43,49 @@
     + '#net{bottom:calc(74px + env(safe-area-inset-bottom))!important}';
   document.head.appendChild(css);
 })();
+
+// Camera scanner: ZXing (WebAssembly) reading full-resolution video, which iPhone needs for 1D barcodes.
+(() => {
+  const api = window.BarcodeDetectionAPI;
+  api.prepareZXingModule({ overrides: { locateFile: (p, prefix) => p.endsWith('.wasm') ? 'zxing_reader.wasm' : prefix + p } });
+  const detector = new api.BarcodeDetector();
+  let stream = null, starting = false, run = 0, last = '', lastAt = 0;
+  const stop = () => {
+    run++; starting = false;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    const box = document.getElementById('cam');
+    if (box) box.innerHTML = '';
+  };
+  window.stopCam = async () => stop();
+  window.camera = async () => {
+    if (stream || starting) return stop();
+    starting = true;
+    const mine = ++run;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      if (mine !== run) return s.getTracks().forEach(t => t.stop());
+      stream = s; starting = false;
+      const video = document.createElement('video');
+      video.muted = true; video.setAttribute('playsinline', ''); video.style.width = '100%';
+      video.srcObject = s;
+      document.getElementById('cam').replaceChildren(video);
+      await video.play();
+      while (mine === run && video.isConnected) {
+        const found = await detector.detect(video).catch(e => { toast('قارئ الباركود: ' + e.message); return []; });
+        if (mine !== run) break;
+        if (found.length) {
+          const text = found[0].rawValue, now = Date.now(), same = text === last && now - lastAt < 2500;
+          last = text; lastAt = now;
+          if (!same) { document.getElementById('code').value = text; send(); }
+        }
+        await new Promise(ok => setTimeout(ok, 150));
+      }
+      if (mine === run) stop();
+    } catch (e) {
+      stop();
+      toast('مش قادر افتح الكاميرا: ' + e.name);
+    }
+  };
+})();
