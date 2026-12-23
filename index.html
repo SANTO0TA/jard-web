@@ -217,25 +217,13 @@ function who(k){const m={};Object.values(scansAll()).forEach(x=>{if(x&&norm(x.co
 function statsPage(){const r=rows(),sum=f=>r.filter(x=>x.st!=="none").reduce((t,x)=>t+f(x)*(x.price||0),0),
  vals=[["قيمة الفعلي",sum(x=>x.act)],["قيمة العجز",sum(x=>Math.max(-x.d,0))],["قيمة الزيادة",sum(x=>Math.max(x.d,0))]];
  page(`<h2>الإحصائيات</h2><div class="card">${Object.entries(by()).map(([u,v],n)=>`<button class="sec" onclick="userItems(${n})">${esc(u)}: ${count(v)} صنف · ${Math.round(v.q*1000)/1000} علبة</button>`).join("")||"لسه مفيش ضربات"}</div>
- <div class="card"><b>نسبة من سعر الجمهور %</b><input id="pc" inputmode="decimal" oninput="pct()"><div id="pv"></div></div><button onclick="shortPage()">تقرير الناقص بالتفصيل</button><button class="sec" onclick="go('adm')">رجوع</button>`);
+ <div class="card"><b>نسبة من سعر الجمهور %</b><input id="pc" inputmode="decimal" oninput="pct()"><div id="pv"></div></div><button class="sec" onclick="go('adm')">رجوع</button>`);
  window.VALS=vals;pct()}
 function userItems(n){const u=Object.keys(by())[n],m={},r=rows();
  Object.values(scansAll()).forEach(x=>{if(x&&x.code&&(x.by||"؟")===u){const k=norm(x.code);m[k]=(m[k]||0)+Number(x.qty||0)}});
  const list=Object.entries(m).filter(([k,q])=>q).map(([k,q])=>{const i=r.find(x=>x.key===k)||{name:k,code:"",exp:""};
   return `<div class="item"><b>${esc(i.name)}</b><span class="mut">${esc(i.code)} · ${esc(i.exp)}<br>ضرب ${Math.round(q*1000)/1000}</span></div>`}).join("");
  page(`<h2>${esc(u)}</h2><button class="sec" onclick="statsPage()">رجوع</button>${list||'<p class="mut">مفيش أصناف</p>'}`)}
-let ALLSHORT=false;
-const r3=n=>Math.round(n*1000)/1000;
-const shortList=()=>rows().filter(x=>x.d<0&&(ALLSHORT||x.st!=="none")).map(x=>({...x,miss:r3(-x.d),val:-x.d*(x.price||0)})).sort((a,b)=>b.val-a.val||b.miss-a.miss);
-function shortPage(){const l=shortList(),qty=r3(l.reduce((t,x)=>t+x.miss,0)),val=l.reduce((t,x)=>t+x.val,0),no=l.filter(x=>!x.price).length;
- page(`<h2>تقرير الناقص</h2><button class="sec" onclick="statsPage()">رجوع</button><div class="card"><p>عدد الأصناف: <b>${new Set(l.map(x=>x.code)).size}</b></p><p>إجمالي الكمية الناقصة: <b>${qty}</b></p><p>إجمالي المبلغ: <b>${val.toFixed(2)}</b></p>${no?`<p class="mut">${no} سطر من غير سعر، فمش داخلين في المبلغ</p>`:""}</div>
- <button class="sec" onclick="ALLSHORT=!ALLSHORT;shortPage()">${ALLSHORT?"شيل اللي متضربش":"ضيف اللي متضربش خالص"}</button><button class="ok" onclick="exportShort()">تصدير الناقص Excel</button>`+
- (l.map(x=>`<div class="item short"><b>${esc(x.name)}</b><span class="mut">${esc(x.code)} · ${esc(x.exp)}<br>كمبيوتر ${x.system} · فعلي ${x.act} · ناقص ${x.miss}<br>سعر ${x.price||0} · المبلغ ${x.val.toFixed(2)}</span></div>`).join("")||'<p class="mut">مفيش ناقص</p>'))}
-function exportShort(){const l=shortList();if(!l.length||!window.XLSX)return toast("مفيش بيانات");
- const data=[["الكود","الصلاحية","اسم الصنف","رصيد الكمبيوتر","الفعلي","الناقص","سعر الجمهور","المبلغ"],...l.map(x=>[x.code,x.exp,x.name,x.system,x.act,x.miss,x.price||0,Math.round(x.val*100)/100])];
- data.push(["","","الإجمالي","","",r3(l.reduce((t,x)=>t+x.miss,0)),"",Math.round(l.reduce((t,x)=>t+x.val,0)*100)/100]);
- const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),"الناقص");wb.Workbook={Views:[{RTL:true}]};
- Android.save("jard-short.xlsx",XLSX.write(wb,{type:"base64",bookType:"xlsx"}))}
 function pct(){const p=Number($("pc").value)||0;$("pv").innerHTML=VALS.map(([n,v])=>`<p>${n}: ${v.toFixed(2)}${p?` ← ${p}% = <b>${(v*p/100).toFixed(2)}</b>`:""}</p>`).join("")}
 async function setPass(n){const[id,u]=Object.entries(USERS)[n],p=prompt("كلمة السر الجديدة لـ "+u.username,u.password);if(!p||!p.trim())return;await api("users/"+encodeURIComponent(id),"PATCH",{password:p.trim()});users()}
 async function delItem(r){if(ME.role!=="owner")return toast("المسح للأونر بس");if(!confirm("تمسح "+r.name+" من عند الكل؟"))return;
