@@ -1,0 +1,265 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#11131f;--card:#1a1d2e;--in:#141726;--line:#2c3150;--txt:#eceefa;--mut:#a3a8c3;--main:#6672d9;--ok:#2fbf8f;--over:#e7b54a;--short:#ea6a78}
+*{box-sizing:border-box;font-family:sans-serif;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);padding:16px 14px 92px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:12px}
+input,select,button{width:100%;padding:14px 18px;border-radius:99px;border:1px solid var(--line);font-size:16px;margin-bottom:10px;outline:0}
+input,select{background:var(--in);color:var(--txt)}input:focus{border-color:var(--main)}
+button{background:var(--main);color:#fff;border:0;font-weight:bold}button:active{transform:scale(.97)}button:disabled{opacity:.5}
+.sec{background:var(--line)}.ok{background:var(--ok)}.bad{background:var(--short)}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}.mut{color:var(--mut);font-size:13px}
+.logo{width:96px;height:96px;margin:24px auto 10px;border-radius:28px;background:var(--main);display:flex;align-items:center;justify-content:center;font-size:46px;overflow:hidden}
+.logo img{width:100%;height:100%;object-fit:cover}h1,h2{text-align:center;margin:6px 0}
+.stats{display:flex;gap:6px;margin-bottom:10px}.stats div{flex:1;text-align:center;background:var(--card);border-radius:18px;padding:9px 2px;font-size:11px;border:2px solid transparent}
+.stats b{display:block;font-size:20px}.stats .on{border-color:var(--main)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin-bottom:12px}.bar i{display:block;height:100%;background:var(--ok);transition:.3s}
+.item{background:var(--card);border-radius:18px;padding:12px 14px;margin-bottom:8px;border-right:6px solid var(--line)}
+.item.ok{background:var(--card);border-color:var(--ok)}.item.over{border-color:var(--over)}.item.short{border-color:var(--short)}
+.item b{display:block;margin-bottom:5px}.nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:10px;background:var(--card)}
+.nav button{margin:0;background:transparent;color:var(--mut)}.nav .on{background:var(--main);color:#fff}
+#toast{position:fixed;top:14px;left:14px;right:14px;padding:14px;border-radius:99px;text-align:center;font-weight:bold;display:none;z-index:9}
+</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jard"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"></head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
+<script src="xlsx.full.min.js"></script>
+<script src="html5-qrcode.min.js"></script>
+<script>
+const KEY=localStorage.getItem("jard_key")||"";
+const DB="https://jard-pharmacy-52d1c-default-rtdb.firebaseio.com"+(KEY?"/"+encodeURIComponent(KEY):"");
+function setKey(){const k=prompt("مفتاح الحماية (سيبه فاضي لو مفيش)",KEY);if(k===null)return;localStorage.setItem("jard_key",k.trim());location.reload()}
+const $=i=>document.getElementById(i),now=()=>Date.now()/1000;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let ID=localStorage.getItem("jard_did");
+if(!ID){ID="MOB-"+Math.random().toString(16).slice(2,10).toUpperCase();localStorage.setItem("jard_did",ID)}
+let ME=null,SESS={},ES=null,FILTER="all",POLL=null,TAB="work",REQS={},USERS={};
+let PH=localStorage.getItem("jard_ph")||"";
+const pfx=()=>PH?`pharmacies/${PH}/`:"";
+async function api(p,m,d){if(/^(active_session|history)/.test(p))p=pfx()+p;
+ const r=await fetch(`${DB}/${p}.json`,{method:m||"GET",body:d?JSON.stringify(d):undefined});
+ if(!r.ok)throw Error(r.status);return r.json()}
+function toast(t,c){const e=$("toast");e.textContent=t;e.style.background=c||"var(--main)";e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",2500)}
+window.onunhandledrejection=()=>toast("مفيش اتصال، جرّب تاني","var(--short)");
+const saved=localStorage.getItem("jard_logo");const logo='<div class="logo">'+(saved&&saved.startsWith("data:image/png;base64,")?`<img src="${esc(saved)}">`:'<img src="logo.png">')+'</div>';
+function page(h){$("app").innerHTML=h}
+
+function home(){clearInterval(POLL);$("nav").innerHTML="";
+ page(`${logo}<h1>جرد الصيدلية</h1><p class="mut" style="text-align:center">سجّل دخولك عشان تبدأ</p>
+ <div class="card"><input id="u" placeholder="اسم المستخدم"><input id="p" type="password" placeholder="كلمة السر">
+ <button onclick="login(this)">دخول</button><button class="sec" onclick="askView()">طلب دخول من الأونر</button><button class="sec" onclick="setKey()">مفتاح الحماية</button></div>`)}
+async function login(b){
+ const u=$("u").value.trim().toLowerCase(),p=$("p").value;if(!u||!p)return toast("اكتب الاسم وكلمة السر");
+ b.disabled=true;
+ try{const all=await api("users")||{};
+  const f=Object.entries(all).find(([k,v])=>v&&String(v.username||"").trim().toLowerCase()===u&&String(v.password||"")===p);
+  if(!f)return toast("البيانات غلط","var(--short)");
+  if(f[1].active===false)return toast("الحساب موقوف","var(--short)");
+  enter({ph:f[1].pharmacy||"",uid:f[0],username:f[1].username,role:f[1].role||"user"})}
+ finally{b.disabled=false}}
+function askView(){page(`${logo}<h2>طلب دخول</h2><div class="card"><p class="mut">رقم جهازك: ${ID}</p>
+ <input id="nm" placeholder="اسمك"><button onclick="ask(this)">إرسال الطلب</button><button class="sec" onclick="home()">رجوع</button></div>`)}
+async function ask(b){
+ const name=$("nm").value.trim()||ID;b.disabled=true;
+ await api("pending_requests/"+ID,"PUT",{device_id:ID,name,status:"pending",role:"user",requested_at:Math.floor(now())});
+ b.textContent="مستني موافقة الأونر...";clearInterval(POLL);
+ POLL=setInterval(async()=>{const r=await api("pending_requests/"+ID);
+  if(r&&r.status==="approved")enter({ph:r.pharmacy||"",uid:ID,username:r.name||ID,role:r.role||"user",byId:true});
+  else if(r&&r.status==="rejected"){clearInterval(POLL);home();toast("الطلب اترفض","var(--short)")}},2500)}
+function enter(me){clearInterval(POLL);if(me.role!=="owner"){PH=me.ph||"";localStorage.setItem("jard_ph",PH)}ME=me;localStorage.setItem("jard_me",JSON.stringify(me));listen();go("work")}
+function logout(){localStorage.removeItem("jard_me");if(ES)ES.close();ME=null;SESS={};home()}
+
+function go(t){stopCam();TAB=t;
+ const tabs=[["work","الجرد"]].concat(ME.role==="owner"?[["reqs","الطلبات"],["users","الحسابات"],["adm","الإدارة"]]:[]).concat([["me","حسابي"]]);
+ $("nav").innerHTML='<div class="nav">'+tabs.map(([k,n])=>`<button class="${k===t?"on":""}" onclick="go('${k}')">${n}</button>`).join("")+"</div>";
+ if(t==="work")work();else if(t==="reqs")reqs();else if(t==="users")users();else if(t==="adm")adm();
+ else page(`${logo}<h2>${esc(ME.username)}</h2><p class="mut" style="text-align:center">${ME.role==="owner"?"أونر":"مستخدم"} · ${ID}</p><div class="card">ضربت <b>${count(by()[ME.username])}</b> صنف في الجرد الحالي<button class="sec" style="margin-top:10px" onclick="showHistory()">تاريخ الجرود</button></div>${settings()}<button class="bad" onclick="logout()">تسجيل خروج</button>`)}
+
+let Q=JSON.parse(localStorage.getItem("jard_q")||"[]"),BUSY=false,UP=false,SEEN=0;
+const saveQ=()=>localStorage.setItem("jard_q",JSON.stringify(Q));
+function status(){$("net").textContent=!ME?"":UP?(Q.length?"بيبعت "+Q.length:"متصل"):"مفيش اتصال"+(Q.length?" · محفوظ "+Q.length:"")}
+function scansAll(){const a={...(SESS.scans||{})};Q.forEach(j=>{if(!SESS.sheet_id||j.sid===SESS.sheet_id)a[j.id]=j.body});return a}
+async function flush(){if(BUSY||!UP)return status();BUSY=true;
+ try{while(Q.length){const j=Q[0];if(j.sid===(SESS.sheet_id||"")){await api("active_session/scans/"+j.id,"PUT",j.body);(SESS.scans=SESS.scans||{})[j.id]=j.body}Q.shift();saveQ();status()}}
+ catch(e){}BUSY=false;status()}
+function listen(){if(ES)ES.close();UP=false;SEEN=Date.now();ES=new EventSource(DB+"/"+pfx()+"active_session.json");
+ const on=e=>{SEEN=Date.now();UP=true;const m=JSON.parse(e.data),keys=m.path.split("/").filter(Boolean);
+  const changes=e.type==="patch"?Object.entries(m.data||{}).map(([k,v])=>[keys.concat(k.split("/")),v]):[[keys,m.data]];
+  for(const[ks,v]of changes){if(!ks.length){SESS=v||{};continue}let o=SESS;for(const x of ks.slice(0,-1)){if(!o[x]||typeof o[x]!=="object")o[x]={};o=o[x]}
+   if(v===null)delete o[ks[ks.length-1]];else o[ks[ks.length-1]]=v}
+  if(TAB==="work")list();flush()};
+ ES.addEventListener("put",on);ES.addEventListener("patch",on);
+ ES.addEventListener("keep-alive",()=>{SEEN=Date.now();UP=true;flush()});ES.onerror=()=>{UP=false;status()};status()}
+setInterval(()=>{if(ME&&Date.now()-SEEN>70000)listen();else if(ME)flush()},5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ME)listen()});
+const norm=c=>{const[a,b=""]=String(c).split("$");return a.trim().replace(/^0+/,"")+"$"+b.replace(/\D/g,"")};
+function rows(){const t={};Object.values(scansAll()).forEach(s=>{if(s&&s.code){const k=norm(s.code);t[k]=(t[k]||0)+Number(s.qty||0)}});
+ const items=Object.entries(SESS.items||{}).filter(e=>e[1]).map(([k,i])=>({...i,k})),keyOf=i=>norm(i.code+"$"+(i.exp||"")),have=new Set(items.map(keyOf)),by={};
+ items.forEach(i=>by[keyOf(i).split("$")[0]]=i);
+ Object.keys(t).forEach(k=>{const[c,e]=k.split("$"),b=by[c];if(b&&!have.has(k))items.push({code:b.code,name:b.name,exp:e.length===6?e.slice(0,2)+"/"+e.slice(2):e,system:0})});
+ return items.map(i=>{const key=keyOf(i),has=key in t,act=Math.round((t[key]||0)*1000)/1000,d=Math.round((act-i.system)*1000)/1000;
+  return{...i,key,act,d,st:!has?"none":d===0?"ok":d>0?"over":"short"}})}
+function work(){page(`<div class="card"><input id="code" placeholder="الكود أو اضرب بالإسكانر">
+ <div class="row"><button class="sec" onclick="step(-1)">−</button><input id="qty" inputmode="decimal" value="1" style="text-align:center"><button class="sec" onclick="step(1)">+</button></div>
+ <div class="row"><button class="ok" onclick="send()">تسجيل</button><button class="sec" onclick="undo()">تراجع</button><button class="sec" onclick="camera()">كاميرا</button></div></div><select id="let" onchange="LETTER=this.value;list()"></select><p class="mut" id="info"></p><div class="stats" id="stats"></div><div class="bar"><i id="prog"></i></div>
+ <input id="q" placeholder="بحث بالاسم أو الكود" oninput="list()"><div id="cam" style="max-width:320px;margin:0 auto 10px;border-radius:18px;overflow:hidden"></div><div id="list"></div>`);
+ $("code").onkeydown=e=>{if(e.key==="Enter")send()};list()}
+function step(n){$("qty").value=Math.max(1,(Number($("qty").value)||0)+n)}
+function setF(f){FILTER=f;list()}
+function list(){if(!$("list"))return;const every=rows(),all=every.filter(r=>!LETTER||letter(r)===LETTER),q=$("q").value.trim().toLowerCase();
+ $("let").innerHTML='<option value="">كل الحروف</option>'+[...new Set(every.map(letter))].sort().map(l=>`<option ${l===LETTER?"selected":""}>${esc(l)}</option>`).join("");
+ const codes={};all.forEach(r=>(codes[r.code]=codes[r.code]||[]).push(r.st!=="none"));const c=Object.values(codes);
+ $("info").textContent=`${c.length} صنف | مخلّص ${c.filter(x=>x.every(Boolean)).length} | جزئي ${c.filter(x=>x.some(Boolean)&&!x.every(Boolean)).length} | ما بدأش ${c.filter(x=>!x.some(Boolean)).length}`;
+ $("stats").innerHTML=[["all","الكل"],["ok","مظبوط"],["over","زيادة"],["short","ناقص"],["none","باقي"]].map(([k,n])=>
+  `<div class="${FILTER===k?"on":""}" onclick="setF('${k}')"><b>${k==="all"?all.length:all.filter(r=>r.st===k).length}</b>${n}</div>`).join("");
+ $("prog").style.width=(all.length?100*all.filter(r=>r.st!=="none").length/all.length:0)+"%";
+ const v=all.filter(r=>(FILTER==="all"||r.st===FILTER)&&(String(r.name).toLowerCase().includes(q)||String(r.code).includes(q)));
+ $("list").innerHTML=v.slice(0,60).map(r=>`<div class="item ${r.st}" onclick="pick('${esc(r.key)}')" oncontextmenu="editAct('${esc(r.key)}');return false"><b>${esc(r.name)}</b><span class="mut">${esc(r.code)} · ${esc(r.exp)}<br>كمبيوتر ${r.system} · فعلي ${r.act} · فرق ${r.d}</span>${SEL===r.key?`<div class="row" style="margin-top:8px;flex-wrap:wrap">${[["edit","تعديل"],["code","نسخ الكود"],["name","الاسم"],["exp","التاريخ"],["zero","تصفير"],["who","مين ضربه"],["del","مسح"]].map(([w,n])=>`<button class="sec" style="padding:8px 2px;font-size:12px" onclick="act(event,'${w}','${esc(r.key)}')">${n}</button>`).join("")}</div>`:""}</div>`).join("")
+  ||'<p class="mut" style="text-align:center">مفيش أصناف. ارفع الشيت من الكمبيوتر أو غيّر البحث.</p>';
+ if(v.length>60)$("list").innerHTML+=`<p class="mut">ظاهر 60 من ${v.length}، استخدم البحث</p>`}
+function pick(k){$("code").value=k;SEL=SEL===k?"":k;list()}
+async function send(){
+ const raw=$("code").value.trim(),qty=Number($("qty").value.replace(/[,٫]/,"."));if(!raw)return;
+ if(!qty)return toast("الكمية غلط","var(--short)");
+ let k=norm(raw);const all=rows(),same=all.filter(r=>r.key.split("$")[0]===k.split("$")[0]);
+ if(!same.length){navigator.vibrate&&navigator.vibrate([200,80,200]);alarm();return toast("الصنف مش موجود","var(--short)")}
+ if(k.endsWith("$"))k=(same.find(r=>r.act<r.system)||same[0]).key;
+ $("code").value="";$("qty").value=1;adjust(k,qty);
+ const r=same.find(x=>x.key===k),d=r?Math.round((r.act+qty-r.system)*1000)/1000:qty;
+ navigator.vibrate&&navigator.vibrate(60);
+ toast(d===0?"مظبوط اباشا":d>0?"زيادة اباشا "+d:"فاضل "+(-d),d===0?"var(--ok)":d>0?"var(--over)":"var(--main)");
+ const prev=LAST&&LAST!==k&&rows().find(x=>x.key===LAST);LAST=k;const mine=d===0?"ok":d>0?"over":null;
+ if(prev&&prev.st==="short"){play("short");toast("ارجعله اباشا لسه ناقص: "+prev.name,"var(--short)");setTimeout(()=>play(mine),2500)}else play(mine);$("code").focus()}
+
+async function reqs(){page("<h2>طلبات الدخول</h2>");REQS=await api("pending_requests")||{};await loadPh();if(TAB!=="reqs")return;
+ $("app").innerHTML+=Object.entries(REQS).map(([id,r],n)=>`<div class="card"><b>${esc(r.name||id)}</b><p class="mut">${esc(id)} · ${({approved:"مقبول",rejected:"مرفوض"})[r.status]||"مستني"}</p>
+ ${psel(r.pharmacy,`userPh('pending_requests',Object.keys(REQS)[${n}],this.value)`)}<div class="row"><button class="ok" onclick="decide(${n},'approved')">قبول</button><button class="bad" onclick="decide(${n},'rejected')">رفض</button><button class="sec" onclick="delReq(${n})">مسح</button></div></div>`).join("")||'<p class="mut">مفيش طلبات</p>'}
+async function decide(n,status){const id=Object.keys(REQS)[n];await api("pending_requests/"+encodeURIComponent(id),"PATCH",{status,role:"user"});reqs()}
+async function users(){page(`<h2>الحسابات</h2><div class="card"><input id="nu" placeholder="اسم مستخدم جديد"><input id="np" placeholder="كلمة السر">
+ <select id="nr"><option value="user">مستخدم</option><option value="owner">أونر</option></select><button onclick="addUser()">إضافة</button></div><div id="ul"></div>`);
+ USERS=await api("users")||{};await loadPh();if(TAB!=="users")return;
+ $("ul").innerHTML=Object.values(USERS).map((u,n)=>`<div class="card"><div class="row"><b>${esc(u.username)}<br><span class="mut">${u.role==="owner"?"أونر":"مستخدم"} · السر: ${esc(u.password)}</span></b>
+ <button class="${u.active!==false?"bad":"ok"}" onclick="toggle(${n})">${u.active!==false?"إيقاف":"تفعيل"}</button><button class="sec" onclick="delUser(${n})">مسح</button><button class="sec" onclick="setPass(${n})">السر</button></div>${psel(u.pharmacy,`userPh('users',Object.keys(USERS)[${n}],this.value)`)}</div>`).join("")}
+async function toggle(n){const[id,u]=Object.entries(USERS)[n];if(id===ME.uid)return toast("ما ينفعش توقف نفسك");await api("users/"+encodeURIComponent(id),"PATCH",{active:u.active===false});users()}
+async function addUser(){const username=$("nu").value.trim(),password=$("np").value.trim();if(!username||!password)return toast("كمّل البيانات");
+ if(Object.values(USERS).some(u=>String(u.username).toLowerCase()===username.toLowerCase()))return toast("الاسم موجود");
+ await api("users/u_"+Math.random().toString(16).slice(2,10),"PUT",{username,password,role:$("nr").value,active:true,created_at:Math.floor(now())});users();toast("اتضاف","var(--ok)")}
+
+
+async function adm(){await loadPh();if(TAB!=="adm")return;page(`<h2>الإدارة</h2><div class="card"><b>الصيدلية اللي شغال عليها</b>${psel(PH,"setPH(this.value)")}<div class="row"><button onclick="addPh()">إضافة صيدلية</button><button class="bad" onclick="delPh()">مسح الحالية</button></div></div><button onclick="statsPage()">الإحصائيات</button><div class="card"><b>رفع شيت جديد</b><input type="file" id="f" accept=".xlsx,.xlsm,.xls" onchange="upload(this)"></div>
+<div class="card"><button class="ok" onclick="exportX()">تصدير الجرد Excel</button><button class="bad" onclick="clearS()">مسح الشيت الحالي</button></div>
+<div class="card"><b>لوجو البرنامج لكل المستخدمين</b><input type="file" accept="image/*" onchange="setLogo(this)"></div>`)}
+async function upload(el){const f=el.files[0];el.value="";if(!f)return;if(!window.XLSX)return toast("افتح النت وأعد فتح التطبيق");
+ const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+ const words=[["كود","code"],["صلاح","انتهاء","exp","تاريخ"],["اسم","الصنف","name"],["كمبيوتر","رصيد","system","كمية","الكمية","qty"],["سعر","جمهور","price"]];
+ const find=row=>{const used=[];return words.map(w=>{for(const x of w){const i=Array.from(row||[]).findIndex((v,j)=>!used.includes(j)&&String(v||"").toLowerCase().includes(x));if(i>=0){used.push(i);return i}}return -1})};
+ let best=null;
+ for(const sn of wb.SheetNames){const rowsX=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:""});let col=[0,1,2,3],start=0;
+  for(let n=0;n<Math.min(30,rowsX.length);n++){const x=find(rowsX[n]);if(x[0]>=0&&x[2]>=0){col=x;start=n+1;break}}
+  const count=rowsX.slice(start).filter(r=>String(r[col[0]]??"").trim()).length;
+  if(!best||(start>0)>(best.start>0)||((start>0)===(best.start>0)&&count>best.count))best={data:rowsX,col,start,count}}
+ const{data,col,start}=best;
+ const mmyy=v=>{if(v instanceof Date){const d=new Date(v.getTime()+43200000);return String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()}
+  let s=String(v??"").trim(),p=s.split(/\D+/).filter(Boolean),m,y;
+  if(p.length===1&&s.length>=5){m=p[0].slice(0,-4);y=p[0].slice(-4)}else if(p.length>1){if(p[0].length===4){y=p[0];m=p[1]}else{m=p[p.length-2];y=p[p.length-1]}}else return s;
+  return m.padStart(2,"0")+"/"+(y.length===2?"20"+y:y)};
+ const map={};data.slice(start).forEach(r=>{const code=String(r[col[0]]??"").trim();if(!code)return;const exp=mmyy(r[col[1]]),k=code+"$"+exp;
+  map[k]=map[k]||{code,exp,name:String(r[col[2]]??""),system:0,price:Number(r[col[4]])||0};map[k].system+=Number(r[col[3]])||0});
+ const list=Object.values(map);if(!list.length)return alert("ملقتش أصناف. أول صف في الشيت:\n"+(data[0]||[]).join(" | "));
+ if(!confirm(`هيترفع ${list.length} سطر ويمسح الجرد الحالي على السيرفر. صدّرته؟ نكمل؟`))return;
+ await archive();await api("active_session","PUT",{sheet_id:String(Date.now()),items:Object.fromEntries(list.map((x,i)=>["i"+i,x]))});toast("اترفع الشيت","var(--ok)")}
+function exportX(){const r=rows();if(!r.length||!window.XLSX)return toast("مفيش بيانات");
+ const wb=XLSX.utils.book_new(),scope=r.filter(x=>!LETTER||letter(x)===LETTER);
+ [["","الكل"],["ok","مظبوط"],["over","زيادة"],["short","ناقص"],["none","متضربش"]].forEach(([k,n])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["الكود","الصلاحية","اسم الصنف","رصيد الكمبيوتر","الفعلي","الفرق"],...scope.filter(x=>!k||x.st===k).map(x=>[x.code,x.exp,x.name,x.system,x.act,x.d])]),n));wb.Workbook={Views:[{RTL:true}]};
+ Android.save("jard.xlsx",XLSX.write(wb,{type:"base64",bookType:"xlsx"}))}
+async function clearS(){if(!confirm("متأكد إنك عايز تمسح الشيت والجرد من السيرفر؟"))return;await archive();await api("active_session","DELETE");toast("اتمسح")}
+function setLogo(el){const f=el.files[0];if(!f)return;const im=new Image();im.onload=async()=>{
+ const c=document.createElement("canvas");c.width=c.height=256;const s=Math.min(im.width,im.height);
+ c.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256);const d=c.toDataURL("image/png");
+ await api("branding/logo","PUT",d);localStorage.setItem("jard_logo",d);toast("اللوجو اتغير","var(--ok)")};im.src=URL.createObjectURL(f)}
+async function delUser(n){const[id,u]=Object.entries(USERS)[n];if(id===ME.uid)return toast("ما ينفعش تمسح نفسك");
+ if(!confirm("تمسح حساب "+u.username+"؟"))return;await api("users/"+encodeURIComponent(id),"DELETE");users()}
+async function delReq(n){const id=Object.keys(REQS)[n];if(!confirm("تمسح الطلب؟"))return;await api("pending_requests/"+encodeURIComponent(id),"DELETE");reqs()}
+async function editAct(k){const r=rows().find(x=>x.key===k),v=prompt(r.name+"\nالعدد الفعلي:",r.act);if(v===null)return;
+ const n=Number(v.replace(/[,٫]/,"."));if(v.trim()===""||!(n>=0))return toast("رقم غلط");if(n===r.act&&r.st!=="none")return;
+ await adjust(k,Math.round((n-r.act)*1000)/1000)}
+api("branding/logo").then(d=>{if(d)localStorage.setItem("jard_logo",d);else localStorage.removeItem("jard_logo")}).catch(()=>{});
+
+let SEL="",LETTER="",LAST="";
+const THEMES={"ليلي":["#11131f","#1a1d2e","#141726","#2c3150","#eceefa","#a3a8c3","#6672d9"],"فاتح":["#f4f3ee","#ffffff","#fbfbf8","#d5ddd9","#2f3e46","#6f7f80","#3f7d6e"],"أزرق":["#0f1b2d","#172a45","#122138","#27446a","#e8f1ff","#9db4d3","#2f80ed"]};
+function theme(n){const t=THEMES[n]||THEMES["ليلي"];["bg","card","in","line","txt","mut","main"].forEach((k,i)=>document.documentElement.style.setProperty("--"+k,t[i]));localStorage.setItem("jard_theme",n)}
+theme(localStorage.getItem("jard_theme"));
+const letter=r=>String(r.name).trim().charAt(0).toUpperCase();
+const SOUND={ok:"مظبوط",over:"زيادة",short:"ارجعله (ناقص)"};
+function play(k){const d=k&&localStorage.getItem("jard_snd_"+k);if(d)new Audio(d).play().catch(()=>{})}
+function setSound(el,k){const f=el.files[0];if(!f)return;if(f.size>1e6)return toast("اختار صوت أصغر من 1 ميجا");const r=new FileReader();
+ r.onload=()=>{try{localStorage.setItem("jard_snd_"+k,r.result);play(k)}catch(e){toast("المساحة مليانة")}};r.readAsDataURL(f)}
+function settings(){return `<div class="card"><b>الثيم</b><select onchange="theme(this.value)">${Object.keys(THEMES).map(n=>`<option ${localStorage.getItem("jard_theme")===n?"selected":""}>${n}</option>`).join("")}</select></div>
+ <div class="card"><b>الأصوات</b>${Object.entries(SOUND).map(([k,n])=>`<p class="mut">${n}</p><input type="file" accept="audio/*" onchange="setSound(this,'${k}')">`).join("")}</div>`}
+function copy(t){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();toast("اتنسخ")}
+function act(e,what,k){e.stopPropagation();const r=rows().find(x=>x.key===k);if(!r)return;
+ if(what==="who")who(k);else if(what==="del")delItem(r);else if(what==="edit")editAct(k);else if(what==="code")copy(r.code);else if(what==="name")copy(r.name);else if(what==="exp")copy(r.exp);
+ else if(r.act&&confirm("تصفّر العدد الفعلي لـ "+r.name+"؟"))adjust(k,-r.act)}
+function adjust(k,qty,extra){Q.push({id:`${Date.now()}_${Math.random().toString(16).slice(2,7)}`,sid:SESS.sheet_id||"",body:{code:k,qty,by:ME.username,device:ID,time:now(),...extra}});
+ saveQ();flush();if(TAB==="work")list();return Promise.resolve()}
+async function undo(){const all=Object.entries(scansAll()),done=new Set(all.map(([i,s])=>s.undoes).filter(Boolean));
+ const mine=all.filter(([i,s])=>s.device===ID&&!s.undoes&&!done.has(i)).sort((a,b)=>b[1].time-a[1].time)[0];
+ if(!mine)return toast("مفيش حاجة تتلغي");await adjust(mine[1].code,-mine[1].qty,{undoes:mine[0]});toast("اتلغت آخر ضربة")}
+
+function alarm(){try{const a=new AudioContext(),o=a.createOscillator();o.type="square";o.frequency.value=1800;o.connect(a.destination);o.start();o.stop(a.currentTime+.7);o.onended=()=>a.close()}catch(e){}}
+let CAM=null,SEENCODE="",SEENAT=0;
+async function stopCam(){const c=CAM;CAM=null;if(c)try{await c.stop();c.clear()}catch(e){}}
+async function camera(){if(CAM)return stopCam();if(!window.Html5Qrcode)return toast("افتح النت وأعد فتح التطبيق");
+ CAM=new Html5Qrcode("cam");try{await CAM.start({facingMode:"environment"},{fps:10},text=>{const t=Date.now(),same=text===SEENCODE&&t-SEENAT<2500;SEENCODE=text;SEENAT=t;if(!same){$("code").value=text;send()}})}
+ catch(e){CAM=null;toast("مش قادر افتح الكاميرا")}}
+const by=()=>{const m={};Object.values(scansAll()).forEach(x=>{if(!x||!x.code)return;const u=m[x.by||"؟"]=m[x.by||"؟"]||{c:{},q:0},c=norm(x.code).split("$")[0];u.c[c]=(u.c[c]||0)+Number(x.qty);u.q+=Number(x.qty)});return m};
+const count=u=>u?Object.values(u.c).filter(q=>q>0).length:0;
+function who(k){const m={};Object.values(scansAll()).forEach(x=>{if(x&&norm(x.code)===k)m[x.by]=(m[x.by]||0)+Number(x.qty)});
+ alert(Object.entries(m).map(([u,q])=>u+" : "+q).join("\n")||"محدش ضربه")}
+function statsPage(){const r=rows(),sum=f=>r.filter(x=>x.st!=="none").reduce((t,x)=>t+f(x)*(x.price||0),0),
+ vals=[["قيمة الفعلي",sum(x=>x.act)],["قيمة العجز",sum(x=>Math.max(-x.d,0))],["قيمة الزيادة",sum(x=>Math.max(x.d,0))]];
+ page(`<h2>الإحصائيات</h2><div class="card">${Object.entries(by()).map(([u,v],n)=>`<button class="sec" onclick="userItems(${n})">${esc(u)}: ${count(v)} صنف · ${Math.round(v.q*1000)/1000} علبة</button>`).join("")||"لسه مفيش ضربات"}</div>
+ <div class="card"><b>نسبة من سعر الجمهور %</b><input id="pc" inputmode="decimal" oninput="pct()"><div id="pv"></div></div><button onclick="shortPage()">تقرير الناقص بالتفصيل</button><button class="sec" onclick="go('adm')">رجوع</button>`);
+ window.VALS=vals;pct()}
+function userItems(n){const u=Object.keys(by())[n],m={},r=rows();
+ Object.values(scansAll()).forEach(x=>{if(x&&x.code&&(x.by||"؟")===u){const k=norm(x.code);m[k]=(m[k]||0)+Number(x.qty||0)}});
+ const list=Object.entries(m).filter(([k,q])=>q).map(([k,q])=>{const i=r.find(x=>x.key===k)||{name:k,code:"",exp:""};
+  return `<div class="item"><b>${esc(i.name)}</b><span class="mut">${esc(i.code)} · ${esc(i.exp)}<br>ضرب ${Math.round(q*1000)/1000}</span></div>`}).join("");
+ page(`<h2>${esc(u)}</h2><button class="sec" onclick="statsPage()">رجوع</button>${list||'<p class="mut">مفيش أصناف</p>'}`)}
+let ALLSHORT=false;
+const r3=n=>Math.round(n*1000)/1000;
+const shortList=()=>rows().filter(x=>x.d<0&&(ALLSHORT||x.st!=="none")).map(x=>({...x,miss:r3(-x.d),val:-x.d*(x.price||0)})).sort((a,b)=>b.val-a.val||b.miss-a.miss);
+function shortPage(){const l=shortList(),qty=r3(l.reduce((t,x)=>t+x.miss,0)),val=l.reduce((t,x)=>t+x.val,0),no=l.filter(x=>!x.price).length;
+ page(`<h2>تقرير الناقص</h2><button class="sec" onclick="statsPage()">رجوع</button><div class="card"><p>عدد الأصناف: <b>${new Set(l.map(x=>x.code)).size}</b></p><p>إجمالي الكمية الناقصة: <b>${qty}</b></p><p>إجمالي المبلغ: <b>${val.toFixed(2)}</b></p>${no?`<p class="mut">${no} سطر من غير سعر، فمش داخلين في المبلغ</p>`:""}</div>
+ <button class="sec" onclick="ALLSHORT=!ALLSHORT;shortPage()">${ALLSHORT?"شيل اللي متضربش":"ضيف اللي متضربش خالص"}</button><button class="ok" onclick="exportShort()">تصدير الناقص Excel</button>`+
+ (l.map(x=>`<div class="item short"><b>${esc(x.name)}</b><span class="mut">${esc(x.code)} · ${esc(x.exp)}<br>كمبيوتر ${x.system} · فعلي ${x.act} · ناقص ${x.miss}<br>سعر ${x.price||0} · المبلغ ${x.val.toFixed(2)}</span></div>`).join("")||'<p class="mut">مفيش ناقص</p>'))}
+function exportShort(){const l=shortList();if(!l.length||!window.XLSX)return toast("مفيش بيانات");
+ const data=[["الكود","الصلاحية","اسم الصنف","رصيد الكمبيوتر","الفعلي","الناقص","سعر الجمهور","المبلغ"],...l.map(x=>[x.code,x.exp,x.name,x.system,x.act,x.miss,x.price||0,Math.round(x.val*100)/100])];
+ data.push(["","","الإجمالي","","",r3(l.reduce((t,x)=>t+x.miss,0)),"",Math.round(l.reduce((t,x)=>t+x.val,0)*100)/100]);
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),"الناقص");wb.Workbook={Views:[{RTL:true}]};
+ Android.save("jard-short.xlsx",XLSX.write(wb,{type:"base64",bookType:"xlsx"}))}
+function pct(){const p=Number($("pc").value)||0;$("pv").innerHTML=VALS.map(([n,v])=>`<p>${n}: ${v.toFixed(2)}${p?` ← ${p}% = <b>${(v*p/100).toFixed(2)}</b>`:""}</p>`).join("")}
+async function setPass(n){const[id,u]=Object.entries(USERS)[n],p=prompt("كلمة السر الجديدة لـ "+u.username,u.password);if(!p||!p.trim())return;await api("users/"+encodeURIComponent(id),"PATCH",{password:p.trim()});users()}
+async function delItem(r){if(ME.role!=="owner")return toast("المسح للأونر بس");if(!confirm("تمسح "+r.name+" من عند الكل؟"))return;
+ const ids=Object.entries(SESS.scans||{}).filter(([i,s])=>s&&norm(s.code)===r.key).map(([i])=>i);
+ Q=Q.filter(j=>norm(j.body.code)!==r.key);saveQ();for(const i of ids)await api("active_session/scans/"+i,"DELETE");if(r.k)await api("active_session/items/"+r.k,"DELETE")}
+async function verify(){if(!ME)return;try{const r=await api((ME.byId?"pending_requests/":"users/")+ME.uid);if(!(r&&(ME.byId?r.status==="approved":r.active!==false)))logout();else if(ME.role!=="owner"&&!Q.length)setPH(r.pharmacy||"")}catch(e){}}
+setInterval(verify,30000);
+
+let PHS={};
+const loadPh=async()=>PHS=await api("pharmacies_list")||{};
+const psel=(cur,fn)=>`<select onchange="${fn}">${[["","الصيدلية الرئيسية"],...Object.entries(PHS)].map(([k,n])=>`<option value="${k}" ${k===(cur||"")?"selected":""}>${esc(n)}</option>`).join("")}</select>`;
+function setPH(id){if(id===PH)return true;if(Q.length){toast("استنى الضربات تتبعت الأول","var(--short)");return false}
+ PH=id;localStorage.setItem("jard_ph",id);SESS={};LAST="";if(ME){listen();go(TAB)}return true}
+async function addPh(){const n=prompt("اسم الصيدلية");if(!n||!n.trim())return;await api("pharmacies_list/ph_"+Date.now(),"PUT",n.trim());adm()}
+async function delPh(){if(!PH)return toast("الرئيسية ما تتمسحش");if(Q.length||!confirm("تمسح "+PHS[PH]+" وكل بياناتها؟"))return;
+ await api("pharmacies_list/"+PH,"DELETE");await api("pharmacies/"+PH,"DELETE");setPH("")}
+async function userPh(kind,id,v){await api(kind+"/"+encodeURIComponent(id),"PATCH",{pharmacy:v});toast("اتحددت الصيدلية","var(--ok)")}
+async function archive(){const users=Object.entries(by()).map(([name,v])=>({name,items:count(v),qty:Math.round(v.q*1000)/1000}));
+ if(SESS.sheet_id&&users.length)await api("history/"+SESS.sheet_id,"PUT",{date:now(),users})}
+async function showHistory(){const h=await api("history")||{};
+ alert(Object.values(h).sort((a,b)=>b.date-a.date).slice(0,30).map(x=>{const u=(x.users||[]).filter(u=>ME.role==="owner"||u.name===ME.username);
+  return u.length?new Date(x.date*1000).toLocaleDateString("ar-EG")+" — "+u.map(u=>u.name+": "+u.items+" صنف").join("، "):""}).filter(Boolean).join("\n")||"مفيش تاريخ لسه")}
+(async()=>{const s=JSON.parse(localStorage.getItem("jard_me")||"null");if(!s)return home();
+ page(logo);try{const r=await api((s.byId?"pending_requests/":"users/")+s.uid);
+  if(r&&(s.byId?r.status==="approved":r.active!==false))return enter({...s,role:r.role||"user",ph:r.pharmacy||""});localStorage.removeItem("jard_me")}catch(e){if(e.message!=="401")return enter(s)}
+ home()})();
+</script><script src="after.js"></script></body></html>
