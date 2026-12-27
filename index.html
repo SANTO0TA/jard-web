@@ -20,7 +20,7 @@ button{background:var(--main);color:#fff;border:0;font-weight:bold}button:active
 .item b{display:block;margin-bottom:5px}.nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:10px;background:var(--card)}
 .nav button{margin:0;background:transparent;color:var(--mut);flex:1 1 0;min-width:0;width:auto;padding:10px 2px;font-size:13px;white-space:nowrap}.nav .on{background:var(--main);color:#fff}
 #toast{position:fixed;top:14px;left:14px;right:14px;padding:14px;border-radius:99px;text-align:center;font-weight:bold;display:none;z-index:9}
-</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jard"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>.ask{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}.ask .card{width:100%;max-width:380px}.card{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(.92);opacity:0}}button{transition:transform .15s,background .25s}button:active{transform:scale(.95)}h2{background:linear-gradient(90deg,#5b6ee1,#2fd39e);-webkit-background-clip:text;background-clip:text;color:transparent}</style></head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
+</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jard"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>.ask{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}.ask .card{width:100%;max-width:380px}.card{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(.92);opacity:0}}button{transition:transform .15s,background .25s}button:active{transform:scale(.95)}h2{background:linear-gradient(90deg,#5b6ee1,#2fd39e);-webkit-background-clip:text;background-clip:text;color:transparent}</style><style>.grid{border-collapse:collapse;font-size:12px}.grid th,.grid td{border:1px solid #8884;padding:4px 6px;white-space:nowrap}.grid input{width:80px;padding:3px;margin:0}</style><style>.tools{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.tools button{width:auto;flex:none;font-size:13px;padding:8px 12px;margin:0;white-space:nowrap}</style></head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
 <script src="xlsx.full.min.js"></script>
 <script src="html5-qrcode.min.js"></script>
 <script>
@@ -118,6 +118,28 @@ function rows(){const t={};Object.values(scansAll()).forEach(s=>{if(s&&s.code){c
  Object.keys(t).forEach(k=>{const[c,e]=k.split("$"),b=by[c];if(b&&!have.has(k))items.push({code:b.code,name:b.name,exp:e.length===6?e.slice(0,2)+"/"+e.slice(2):e,system:0})});
  return items.map(i=>{const key=keyOf(i),has=key in t,act=Math.round((t[key]||0)*1000)/1000,d=Math.round((act-i.system)*1000)/1000;
   return{...i,key,act,d,st:!has?"none":d===0?"ok":d>0?"over":"short"}})}
+// Excel-like table: choose columns, filter each one, sort; the owner can also filter by user
+const COLS=[["code","الكود"],["name","الاسم"],["exp","الصلاحية"],["system","الكمبيوتر"],["act","الفعلي"],["d","الفرق"],["price","السعر"]];
+let GH=null,GF={},GS=["",1],WHO="";
+const gridCols=()=>COLS.filter(c=>!GH.includes(c[0]));
+function gridData(){let l=rows();
+ if(WHO){const t={};Object.values(scansAll()).forEach(s=>{if(s&&s.code&&s.by===WHO){const k=norm(s.code);t[k]=(t[k]||0)+Number(s.qty||0)}});
+  l=l.filter(r=>t[r.key]).map(r=>({...r,act:Math.round(t[r.key]*1000)/1000,d:Math.round((t[r.key]-r.system)*1000)/1000}))}
+ const ok=(v,f)=>{const m=f.match(/^([<>=])\s*(-?[\d.]+)$/);if(!m)return String(v??"").toLowerCase().includes(f.toLowerCase());const a=Number(v),b=Number(m[2]);return m[1]===">"?a>b:m[1]==="<"?a<b:a===b};
+ l=l.filter(r=>gridCols().every(([k])=>!GF[k]||ok(r[k],GF[k])));
+ const[k,dir]=GS;if(k)l.sort((a,b)=>dir*String(a[k]??"").localeCompare(String(b[k]??""),"ar",{numeric:true}));return l}
+function gridBody(){const l=gridData(),c=gridCols();$("gbody").innerHTML=l.slice(0,300).map(r=>`<tr>${c.map(([k])=>`<td>${esc(String(r[k]??""))}</td>`).join("")}</tr>`).join("");$("gcount").textContent=`النتيجة: ${l.length}${l.length>300?" (ظاهر أول 300)":""}`}
+function gridSort(k){GS=[k,GS[0]===k?-GS[1]:1];gridBody()}
+function gridToggle(k){GH=GH.includes(k)?GH.filter(x=>x!==k):[...GH,k];localStorage["jcols"+ME.username]=JSON.stringify(GH);gridPage()}
+function gridExport(){const c=gridCols(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([c.map(x=>x[1]),...gridData().map(r=>c.map(([k])=>r[k]??""))]),"Jard");wb.Workbook={Views:[{RTL:true}]};Android.save("jard-filter.xlsx",XLSX.write(wb,{type:"base64",bookType:"xlsx"}))}
+addEventListener("DOMContentLoaded",()=>{const w=work;work=function(){w.apply(this,arguments);baseWork()}});
+function gridPage(){TAB="grid";GH=GH||JSON.parse(localStorage["jcols"+ME.username]||"[]");const c=gridCols();
+ const users=[...new Set(Object.values(scansAll()).map(s=>s&&s.by).filter(Boolean))];
+ page(`<h2>جدول وفلتر</h2><button class="sec" onclick="go('work')">رجوع</button>
+ <div class="card">${COLS.map(([k,n])=>`<label style="margin-inline-end:10px;white-space:nowrap"><input type="checkbox" style="width:auto" ${GH.includes(k)?"":"checked"} onchange="gridToggle('${k}')"> ${n}</label>`).join("")}</div>
+ ${ME.role==="owner"?`<select onchange="WHO=this.value;gridBody()"><option value="">كل المستخدمين</option>${users.map(u=>`<option ${u===WHO?"selected":""}>${esc(u)}</option>`).join("")}</select>`:""}
+ <p class="mut">في خانات الأرقام اكتب &gt;0 أو &lt;0 أو =5</p><div id="gcount"></div><button onclick="gridExport()">تصدير اللي ظاهر Excel</button>
+ <div style="overflow:auto"><table class="grid"><thead><tr>${c.map(([k,n])=>`<th onclick="gridSort('${k}')">${n} ↕</th>`).join("")}</tr><tr>${c.map(([k])=>`<th><input data-k="${k}" value="${esc(GF[k]||"")}" oninput="GF[this.dataset.k]=this.value;gridBody()"></th>`).join("")}</tr></thead><tbody id="gbody"></tbody></table></div>`);gridBody()}
 function work(){page(`<div class="card"><input id="code" placeholder="الكود أو اضرب بالإسكانر">
  <div class="row"><button class="sec" onclick="step(-1)">−</button><input id="qty" inputmode="decimal" value="1" style="text-align:center"><button class="sec" onclick="step(1)">+</button></div>
  <div class="row"><button class="ok" onclick="send()">تسجيل</button><button class="sec" onclick="undo()">تراجع</button><button class="sec" onclick="camera()">كاميرا</button></div></div><select id="let" onchange="LETTER=this.value;list()"></select><p class="mut" id="info"></p><div class="stats" id="stats"></div><div class="bar"><i id="prog"></i></div>
@@ -144,6 +166,16 @@ const askFrac=(f,full)=>new Promise(done=>{ASK=true;const m=document.createEleme
  document.body.appendChild(m);m.onclick=e=>{const b=e.target.closest("button");if(!b)return;const v=Number(b.dataset.o?m.querySelector("input").value:b.dataset.v);if(b.dataset.o&&!(v>0))return;ASK=false;m.remove();done(v)}});
 function matchedPage(){const l=rows().filter(x=>x.st==="ok"),t=l.reduce((a,x)=>a+x.act*(x.price||0),0),p=Number(localStorage.jpct||0);
  page(`<h2>إجمالي المظبوط</h2><button class="sec" onclick="statsPage()">رجوع</button><div class="card">أصناف مظبوطة: <b>${l.length}</b><br>إجمالي سعر البيع: <b>${t.toFixed(2)}</b></div><div class="card">النسبة %<input type="number" value="${p}" onchange="localStorage.jpct=this.value;matchedPage()"><b>${(t*p/100).toFixed(2)}</b></div>`)}
+// show the item that was just counted and jump to it
+function showHit(k){const r=rows().find(x=>x.key===k),a=$("app");if(!r||!a)return;let c=$("hit");if(!c){c=document.createElement("div");c.id="hit";a.prepend(c)}
+ const col=r.d===0?"#168a5b":r.d>0?"#b86e00":"#b3261e";
+ c.innerHTML=`<div class="card" style="background:${col};color:#fff"><h3 style="background:none;color:#fff">${esc(r.name||r.code)}</h3>الكود: ${esc(r.code)} ${esc(r.exp||"")}<br>الكمبيوتر: <b>${r.system}</b> · الفعلي: <b>${r.act}</b> · الفرق: <b>${r.d}</b></div>`;
+ setTimeout(()=>c.scrollIntoView({behavior:"smooth",block:"start"}),50)}
+// tools shown on top of the counting page
+const baseWork=()=>{const t=document.createElement("div");t.className="tools";
+ const b=[["جدول وفلتر","gridPage()"],["قرب الانتهاء","soonPage()"]];
+ if(ME.role==="owner")b.push(["إجمالي المظبوط","matchedPage()"],["تقرير الناقص","shortPage()"],["نظام الباركود","fmtPage()"]);
+ t.innerHTML=b.map(([n,f])=>`<button class="sec" onclick="TAB='tools';${f}">${n}</button>`).join("");$("app").prepend(t)};
 async function send(){
  if(ASK){$("code").value="";return}
  const raw=$("code").value.trim(),qty=Number($("qty").value.replace(/[,٫]/,"."));if(!raw)return;$("code").value="";if(!(typeof LASTAT==="number"&&Date.now()-LASTAT<500))$("code").focus();
@@ -157,7 +189,7 @@ async function send(){
  const r=same.find(x=>x.key===k),whole=r?Math.floor(r.system+1e-9):0,f=r?Math.round((r.system-whole)*1000)/1000:0;let q=qty;
  if(f>0&&whole===0&&r.act===0){q=await askFrac(f,qty);if(!q)return toast("ماتسجلش حاجة");adjust(k,q)}
  else{adjust(k,q);if(f>0&&whole>0&&Math.abs(r.act+q-whole)<1e-6){const x=await askFrac(f,0);if(x){adjust(k,x);q+=x}}}
- const d=r?Math.round((r.act+q-r.system)*1000)/1000:q;
+ const d=r?Math.round((r.act+q-r.system)*1000)/1000:q;showHit(k);
  
  toast(d===0?"مظبوط اباشا":d>0?"زيادة اباشا "+d:"فاضل "+(-d),d===0?"var(--ok)":d>0?"var(--over)":"var(--main)");
  const prev=LAST&&LAST!==k&&rows().find(x=>x.key===LAST);LAST=k;const mine=d===0?"ok":d>0?"over":null;
