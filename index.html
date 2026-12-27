@@ -18,9 +18,9 @@ button{background:var(--main);color:#fff;border:0;font-weight:bold}button:active
 .item{background:var(--card);border-radius:18px;padding:12px 14px;margin-bottom:8px;border-right:6px solid var(--line)}
 .item.ok{background:var(--card);border-color:var(--ok)}.item.over{border-color:var(--over)}.item.short{border-color:var(--short)}
 .item b{display:block;margin-bottom:5px}.nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:10px;background:var(--card)}
-.nav button{margin:0;background:transparent;color:var(--mut)}.nav .on{background:var(--main);color:#fff}
+.nav button{margin:0;background:transparent;color:var(--mut);flex:1 1 0;min-width:0;width:auto;padding:10px 2px;font-size:13px;white-space:nowrap}.nav .on{background:var(--main);color:#fff}
 #toast{position:fixed;top:14px;left:14px;right:14px;padding:14px;border-radius:99px;text-align:center;font-weight:bold;display:none;z-index:9}
-</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jard"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"></head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
+</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jard"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>.ask{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}.ask .card{width:100%;max-width:380px}.card{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(.92);opacity:0}}button{transition:transform .15s,background .25s}button:active{transform:scale(.95)}h2{background:linear-gradient(90deg,#5b6ee1,#2fd39e);-webkit-background-clip:text;background-clip:text;color:transparent}</style></head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
 <script src="xlsx.full.min.js"></script>
 <script src="html5-qrcode.min.js"></script>
 <script>
@@ -90,7 +90,8 @@ function listen(){if(ES)ES.close();UP=false;SEEN=Date.now();ES=new EventSource(D
  ES.addEventListener("keep-alive",()=>{SEEN=Date.now();UP=true;flush()});ES.onerror=()=>{UP=false;status()};status()}
 setInterval(()=>{if(ME&&Date.now()-SEEN>70000)listen();else if(ME)flush()},5000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ME)listen()});
-const norm=c=>{const[a,b=""]=String(c).split("$");return a.trim().replace(/^0+/,"")+"$"+b.replace(/\D/g,"")};
+// code$date, digits only; a 4 digit date (MMYY) is matched as MMYYYY
+const norm=c=>{const[a,b=""]=String(c).split("$"),code=a.trim();let d=b.replace(/\D/g,"");if(d.length===4)d=d.slice(0,2)+"20"+d.slice(2);return code.replace(/^0+/,"")+"$"+d};
 function rows(){const t={};Object.values(scansAll()).forEach(s=>{if(s&&s.code){const k=norm(s.code);t[k]=(t[k]||0)+Number(s.qty||0)}});
  const items=Object.entries(SESS.items||{}).filter(e=>e[1]).map(([k,i])=>({...i,k})),keyOf=i=>norm(i.code+"$"+(i.exp||"")),have=new Set(items.map(keyOf)),by={};
  items.forEach(i=>by[keyOf(i).split("$")[0]]=i);
@@ -116,15 +117,28 @@ function list(){if(!$("list"))return;const every=rows(),all=every.filter(r=>!LET
   ||'<p class="mut" style="text-align:center">مفيش أصناف. ارفع الشيت من الكمبيوتر أو غيّر البحث.</p>';
  if(v.length>60)$("list").innerHTML+=`<p class="mut">ظاهر 60 من ${v.length}، استخدم البحث</p>`}
 function pick(k){$("code").value=k;SEL=SEL===k?"":k;list()}
+
+let ASK=false;
+const askFrac=(f,full)=>new Promise(done=>{ASK=true;const m=document.createElement("div");m.className="ask";
+ m.innerHTML=`<div class="card"><h3>فيه كسر ${f}، موجود فعلًا؟</h3><button class="ok" data-v="${f}">أيوه موجود</button><input type="number" step="0.01" min="0" placeholder="كسر مختلف"><button class="sec" data-o="1">سجل الرقم ده</button>${full?`<button class="sec" data-v="${full}">علبة كاملة (${full})</button>`:""}<button class="sec" data-v="0">مفيش كسر</button></div>`;
+ document.body.appendChild(m);m.onclick=e=>{const b=e.target.closest("button");if(!b)return;const v=Number(b.dataset.o?m.querySelector("input").value:b.dataset.v);if(b.dataset.o&&!(v>0))return;ASK=false;m.remove();done(v)}});
+function matchedPage(){const l=rows().filter(x=>x.st==="ok"),t=l.reduce((a,x)=>a+x.act*(x.price||0),0),p=Number(localStorage.jpct||0);
+ page(`<h2>إجمالي المظبوط</h2><button class="sec" onclick="statsPage()">رجوع</button><div class="card">أصناف مظبوطة: <b>${l.length}</b><br>إجمالي سعر البيع: <b>${t.toFixed(2)}</b></div><div class="card">النسبة %<input type="number" value="${p}" onchange="localStorage.jpct=this.value;matchedPage()"><b>${(t*p/100).toFixed(2)}</b></div>`)}
 async function send(){
- const raw=$("code").value.trim(),qty=Number($("qty").value.replace(/[,٫]/,"."));if(!raw)return;
+ if(ASK){$("code").value="";return}
+ const raw=$("code").value.trim(),qty=Number($("qty").value.replace(/[,٫]/,"."));if(!raw)return;$("code").value="";if(!(typeof LASTAT==="number"&&Date.now()-LASTAT<500))$("code").focus();
  if(!qty)return toast("الكمية غلط","var(--short)");
- let k=norm(raw);const all=rows(),same=all.filter(r=>r.key.split("$")[0]===k.split("$")[0]);
+ let k=norm(raw);const all=rows(),by=c=>all.filter(r=>r.key.split("$")[0]===c);let same=by(k.split("$")[0]);
+ if(!same.length){const n=k.split("$")[0].replace(/\D/g,"").replace(/^0+/,"");if(n){same=by(n);if(same.length)k=n+"$"+k.split("$")[1]}}
  if(!same.length){navigator.vibrate&&navigator.vibrate([200,80,200]);alarm();return toast("الصنف مش موجود","var(--short)")}
+ if(same.every(r=>r.key.endsWith("$")))k=same[0].key;
  if(k.endsWith("$"))k=(same.find(r=>r.act<r.system)||same[0]).key;
- $("code").value="";$("qty").value=1;adjust(k,qty);
- const r=same.find(x=>x.key===k),d=r?Math.round((r.act+qty-r.system)*1000)/1000:qty;
- navigator.vibrate&&navigator.vibrate(60);
+ $("qty").value=1;
+ const r=same.find(x=>x.key===k),whole=r?Math.floor(r.system+1e-9):0,f=r?Math.round((r.system-whole)*1000)/1000:0;let q=qty;
+ if(f>0&&whole===0&&r.act===0){q=await askFrac(f,qty);if(!q)return toast("ماتسجلش حاجة");adjust(k,q)}
+ else{adjust(k,q);if(f>0&&whole>0&&Math.abs(r.act+q-whole)<1e-6){const x=await askFrac(f,0);if(x){adjust(k,x);q+=x}}}
+ const d=r?Math.round((r.act+q-r.system)*1000)/1000:q;
+ 
  toast(d===0?"مظبوط اباشا":d>0?"زيادة اباشا "+d:"فاضل "+(-d),d===0?"var(--ok)":d>0?"var(--over)":"var(--main)");
  const prev=LAST&&LAST!==k&&rows().find(x=>x.key===LAST);LAST=k;const mine=d===0?"ok":d>0?"over":null;
  if(prev&&prev.st==="short"){play("short");toast("ارجعله اباشا لسه ناقص: "+prev.name,"var(--short)");setTimeout(()=>play(mine),2500)}else play(mine);$("code").focus()}
@@ -149,8 +163,9 @@ async function adm(){await loadPh();if(TAB!=="adm")return;page(`<h2>الإدار
 <div class="card"><b>لوجو البرنامج لكل المستخدمين</b><input type="file" accept="image/*" onchange="setLogo(this)"></div>`)}
 async function upload(el){const f=el.files[0];el.value="";if(!f)return;if(!window.XLSX)return toast("افتح النت وأعد فتح التطبيق");
  const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
- const words=[["كود","code"],["صلاح","انتهاء","exp","تاريخ"],["اسم","الصنف","name"],["كمبيوتر","رصيد","system","كمية","الكمية","qty"],["سعر","جمهور","price"]];
- const find=row=>{const used=[];return words.map(w=>{for(const x of w){const i=Array.from(row||[]).findIndex((v,j)=>!used.includes(j)&&String(v||"").toLowerCase().includes(x));if(i>=0){used.push(i);return i}}return -1})};
+ const words=[["كود","code"],["صلاح","انتهاء","exp","تاريخ"],["اسم","الصنف","name"],["كمبيوتر","رصيد","system","كمية","الكمية","qty"],["س.البيع","سعر","جمهور","price"]];
+ const fold=v=>String(v||"").toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه");
+ const find=row=>{const used=[];return words.map(w=>{for(const x of w){const i=Array.from(row||[]).findIndex((v,j)=>!used.includes(j)&&fold(v).includes(fold(x)));if(i>=0){used.push(i);return i}}return -1})};
  let best=null;
  for(const sn of wb.SheetNames){const rowsX=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:""});let col=[0,1,2,3],start=0;
   for(let n=0;n<Math.min(30,rowsX.length);n++){const x=find(rowsX[n]);if(x[0]>=0&&x[2]>=0){col=x;start=n+1;break}}
@@ -217,7 +232,7 @@ function who(k){const m={};Object.values(scansAll()).forEach(x=>{if(x&&norm(x.co
 function statsPage(){const r=rows(),sum=f=>r.filter(x=>x.st!=="none").reduce((t,x)=>t+f(x)*(x.price||0),0),
  vals=[["قيمة الفعلي",sum(x=>x.act)],["قيمة العجز",sum(x=>Math.max(-x.d,0))],["قيمة الزيادة",sum(x=>Math.max(x.d,0))]];
  page(`<h2>الإحصائيات</h2><div class="card">${Object.entries(by()).map(([u,v],n)=>`<button class="sec" onclick="userItems(${n})">${esc(u)}: ${count(v)} صنف · ${Math.round(v.q*1000)/1000} علبة</button>`).join("")||"لسه مفيش ضربات"}</div>
- <div class="card"><b>نسبة من سعر الجمهور %</b><input id="pc" inputmode="decimal" oninput="pct()"><div id="pv"></div></div><button onclick="shortPage()">تقرير الناقص بالتفصيل</button><button class="sec" onclick="go('adm')">رجوع</button>`);
+ <div class="card"><b>نسبة من سعر الجمهور %</b><input id="pc" inputmode="decimal" oninput="pct()"><div id="pv"></div></div><button onclick="soonPage()">تقرير قرب الانتهاء</button><button onclick="matchedPage()">إجمالي المظبوط والنسبة</button><button onclick="shortPage()">تقرير الناقص بالتفصيل</button><button class="sec" onclick="go('adm')">رجوع</button>`);
  window.VALS=vals;pct()}
 function userItems(n){const u=Object.keys(by())[n],m={},r=rows();
  Object.values(scansAll()).forEach(x=>{if(x&&x.code&&(x.by||"؟")===u){const k=norm(x.code);m[k]=(m[k]||0)+Number(x.qty||0)}});
@@ -262,4 +277,16 @@ async function showHistory(){const h=await api("history")||{};
  page(logo);try{const r=await api((s.byId?"pending_requests/":"users/")+s.uid);
   if(r&&(s.byId?r.status==="approved":r.active!==false))return enter({...s,role:r.role||"user",ph:r.pharmacy||""});localStorage.removeItem("jard_me")}catch(e){if(e.message!=="401")return enter(s)}
  home()})();
+
+
+let SOON=6;
+const monthsLeft=e=>{const[m,y]=String(e).split("/").map(Number),n=new Date();return m>=1&&m<=12&&y>2000?y*12+m-1-(n.getFullYear()*12+n.getMonth()):null};
+const soonList=()=>rows().map(x=>({...x,left:monthsLeft(x.exp)})).filter(x=>x.left!==null&&x.left<=SOON&&(x.act>0||x.system>0)).sort((a,b)=>a.left-b.left);
+const leftText=n=>n<0?"منتهي":n===0?"بينتهي الشهر ده":"فاضل "+n+" شهر";
+function soonPage(){const l=soonList();
+ page(`<h2>قرب الانتهاء</h2><button class="sec" onclick="statsPage()">رجوع</button>`+[3,6,12].map(n=>`<button class="${SOON===n?"ok":"sec"}" onclick="SOON=${n};soonPage()">خلال ${n} شهور</button>`).join("")+`<div class="card">سطور: <b>${l.length}</b></div><button onclick="exportSoon()">تصدير Excel</button>`+
+ (l.map(x=>`<div class="item ${x.left<=0?"short":""}"><b>${esc(x.name)}</b><span class="mut">${esc(x.code)} · ${esc(x.exp)} · ${leftText(x.left)}<br>كمبيوتر ${x.system} · فعلي ${x.act}</span></div>`).join("")||'<p class="mut">مفيش أصناف</p>'))}
+function exportSoon(){const l=soonList();if(!l.length||!window.XLSX)return toast("مفيش بيانات");
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["الكود","الصلاحية","اسم الصنف","رصيد الكمبيوتر","الفعلي","الحالة"],...l.map(x=>[x.code,x.exp,x.name,x.system,x.act,leftText(x.left)])]),"قرب الانتهاء");wb.Workbook={Views:[{RTL:true}]};
+ Android.save("jard-expiry.xlsx",XLSX.write(wb,{type:"base64",bookType:"xlsx"}))}
 </script><script src="barcode.js"></script><script src="after.js"></script></body></html>
