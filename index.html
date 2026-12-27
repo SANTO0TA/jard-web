@@ -38,8 +38,17 @@ const pfx=()=>PH?`pharmacies/${PH}/`:"";
 let FMT="";
 const loadFmt=()=>api(pfx()+"scanfmt").then(v=>FMT=v||"").catch(()=>{});
 setInterval(loadFmt,60000);
-const setFmt=async v=>{await api(pfx()+"scanfmt","PUT",v);FMT=v;fmtPage()};
-function fmtPage(){page(`<h2>نظام الباركود للصيدلية دي</h2><button class="sec" onclick="statsPage()">رجوع</button><button class="${FMT?"sec":"ok"}" onclick="setFmt('')">كود$تاريخ</button><button class="${FMT?"ok":"sec"}" onclick="setFmt('dash')">كود-رقم التشغيلة (4684-12)</button>`)}
+// choose the barcode system from a list, then apply it to the chosen pharmacy
+let FPH=null;
+const fpath=()=>(FPH?`pharmacies/${FPH}/`:"")+"scanfmt";
+async function fmtPage(){const l=await api("pharmacies_list").catch(()=>null)||{};if(FPH===null)FPH=PH;const cur=await api(fpath()).catch(()=>"")||"";
+ page(`<h2>نظام الباركود</h2><button class="sec" onclick="go('work')">رجوع</button><div class="card">الصيدلية
+ <select onchange="FPH=this.value;fmtPage()">${[["","الصيدلية الرئيسية"],...Object.entries(l)].map(([k,n])=>`<option value="${k}" ${k===FPH?"selected":""}>${esc(n)}</option>`).join("")}</select>
+ النظام<select id="fmt"><option value="" ${cur?"":"selected"}>كود$تاريخ</option><option value="dash" ${cur?"selected":""}>كود-رقم التشغيلة (4684-12)</option></select>
+ <button class="ok" onclick="saveFmt()">تطبيق على الصيدلية</button></div>`)}
+async function saveFmt(){const v=$("fmt").value;try{await api(fpath(),"PUT",v);if(FPH===PH)FMT=v;toast("اتطبق")}catch(e){toast("ماتحفظش، اتأكد من النت","var(--short)")}}
+// letters typed while the keyboard is Arabic
+const unarabic=c=>/[\u0600-\u06ff]/.test(c)?c.replace(/لا/g,"b").replace(/[ضصثقفغعهخحشسيبلاتنمئءؤرىة]/g,x=>"qwertyuiopasdfghjklzxcvnm"["ضصثقفغعهخحشسيبلاتنمئءؤرىة".indexOf(x)]):c;
 if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload());
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r&&r.update())});
 const APIKEY="AIzaSyDklFhtiPxQyP__eboj5jLMzlqjzPRSnBM";
@@ -140,7 +149,7 @@ function gridPage(){TAB="grid";GH=GH||JSON.parse(localStorage["jcols"+ME.usernam
  ${ME.role==="owner"?`<select onchange="WHO=this.value;gridBody()"><option value="">كل المستخدمين</option>${users.map(u=>`<option ${u===WHO?"selected":""}>${esc(u)}</option>`).join("")}</select>`:""}
  <p class="mut">في خانات الأرقام اكتب &gt;0 أو &lt;0 أو =5</p><div id="gcount"></div><button onclick="gridExport()">تصدير اللي ظاهر Excel</button>
  <div style="overflow:auto"><table class="grid"><thead><tr>${c.map(([k,n])=>`<th onclick="gridSort('${k}')">${n} ↕</th>`).join("")}</tr><tr>${c.map(([k])=>`<th><input data-k="${k}" value="${esc(GF[k]||"")}" oninput="GF[this.dataset.k]=this.value;gridBody()"></th>`).join("")}</tr></thead><tbody id="gbody"></tbody></table></div>`);gridBody()}
-function work(){page(`<div class="card"><input id="code" placeholder="الكود أو اضرب بالإسكانر">
+function work(){page(`<div class="card"><input id="code" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="الكود أو اضرب بالإسكانر">
  <div class="row"><button class="sec" onclick="step(-1)">−</button><input id="qty" inputmode="decimal" value="1" style="text-align:center"><button class="sec" onclick="step(1)">+</button></div>
  <div class="row"><button class="ok" onclick="send()">تسجيل</button><button class="sec" onclick="undo()">تراجع</button><button class="sec" onclick="camera()">كاميرا</button></div></div><select id="let" onchange="LETTER=this.value;list()"></select><p class="mut" id="info"></p><div class="stats" id="stats"></div><div class="bar"><i id="prog"></i></div>
  <input id="q" placeholder="بحث بالاسم أو الكود" oninput="list()"><div id="cam" style="max-width:320px;margin:0 auto 10px;border-radius:18px;overflow:hidden"></div><div id="list"></div>`);
@@ -181,7 +190,10 @@ async function send(){
  const raw=$("code").value.trim(),qty=Number($("qty").value.replace(/[,٫]/,"."));if(!raw)return;$("code").value="";if(!(typeof LASTAT==="number"&&Date.now()-LASTAT<500))$("code").focus();
  if(!qty)return toast("الكمية غلط","var(--short)");
  let k=norm(FMT==="dash"&&!rows().some(r=>r.code===raw)?raw.split("-")[0]:raw);const all=rows(),by=c=>all.filter(r=>r.key.split("$")[0]===c);let same=by(k.split("$")[0]);
- if(!same.length){const n=k.split("$")[0].replace(/\D/g,"").replace(/^0+/,"");if(n){same=by(n);if(same.length)k=n+"$"+k.split("$")[1]}}
+ if(!same.length){const c=unarabic(k.split("$")[0]).toLowerCase().replace(/^0+/,"");same=all.filter(r=>r.key.split("$")[0].toLowerCase()===c);
+  // drop extra letters only from long codes: a short one like c3 must never become item 3
+  if(!same.length){const n=c.replace(/\D/g,"").replace(/^0+/,"");if(n.length>=4)same=by(n)}
+  if(same.length)k=same[0].key.split("$")[0]+"$"+k.split("$")[1]}
  if(!same.length){navigator.vibrate&&navigator.vibrate([200,80,200]);alarm();return toast("الصنف مش موجود","var(--short)")}
  if(same.every(r=>r.key.endsWith("$")))k=same[0].key;
  if(k.endsWith("$"))k=(same.find(r=>r.act<r.system)||same[0]).key;
