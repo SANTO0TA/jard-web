@@ -34,8 +34,22 @@ if(!ID){ID="MOB-"+Math.random().toString(16).slice(2,10).toUpperCase();localStor
 let ME=null,SESS={},ES=null,FILTER="all",POLL=null,TAB="work",REQS={},USERS={};
 let PH=localStorage.getItem("jard_ph")||"";
 const pfx=()=>PH?`pharmacies/${PH}/`:"";
+if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r&&r.update())});
+const APIKEY="AIzaSyDklFhtiPxQyP__eboj5jLMzlqjzPRSnBM";
+let AUTH=JSON.parse(localStorage.getItem("jard_auth")||"null");
+const saveAuth=d=>{AUTH={r:d.refreshToken||d.refresh_token,t:d.idToken||d.id_token,e:Date.now()+3300e3};localStorage.setItem("jard_auth",JSON.stringify(AUTH))};
+const post=async(u,b)=>{const r=await fetch(u+"?key="+APIKEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}),d=await r.json();if(!r.ok)throw Error(d.error&&d.error.message);return d};
+async function token(){if(!AUTH||APIKEY.startsWith("__"))return"";if(Date.now()>AUTH.e){try{saveAuth(await post("https://securetoken.googleapis.com/v1/token",{grant_type:"refresh_token",refresh_token:AUTH.r}))}catch(e){return""}}return AUTH.t}
+// same username and password as before; the Firebase account is made on first login
+async function authSync(name,pass,key){if(APIKEY.startsWith("__"))return;try{
+ const h=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(name)))].map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,32);
+ const body={email:h+"@jard.app",password:"jard:"+pass,returnSecureToken:true},A="https://identitytoolkit.googleapis.com/v1/accounts:";
+ let d;try{d=await post(A+"signInWithPassword",body)}catch(e){d=await post(A+"signUp",body)}
+ saveAuth(d);await api("members/"+d.localId,"PUT",{user:key,proof:pass})}catch(e){console.warn(e)}}
 async function api(p,m,d){if(/^(active_session|history)/.test(p))p=pfx()+p;
- const r=await fetch(`${DB}/${p}.json`,{method:m||"GET",body:d?JSON.stringify(d):undefined});
+ const o={method:m||"GET",body:d?JSON.stringify(d):undefined},t=await token();
+ let r=await fetch(`${DB}/${p}.json${t?"?auth="+t:""}`,o);if(r.status===401&&t)r=await fetch(`${DB}/${p}.json`,o);
  if(!r.ok)throw Error(r.status);return r.json()}
 function toast(t,c){const e=$("toast");e.textContent=t;e.style.background=c||"var(--main)";e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",2500)}
 window.onunhandledrejection=()=>toast("مفيش اتصال، جرّب تاني","var(--short)");
@@ -53,7 +67,7 @@ async function login(b){
   const f=Object.entries(all).find(([k,v])=>v&&String(v.username||"").trim().toLowerCase()===u&&String(v.password||"")===p);
   if(!f)return toast("البيانات غلط","var(--short)");
   if(f[1].active===false)return toast("الحساب موقوف","var(--short)");
-  enter({ph:f[1].pharmacy||"",uid:f[0],username:f[1].username,role:f[1].role||"user"})}
+  await authSync(u,p,f[0]);enter({ph:f[1].pharmacy||"",uid:f[0],username:f[1].username,role:f[1].role||"user"})}
  finally{b.disabled=false}}
 function askView(){page(`${logo}<h2>طلب دخول</h2><div class="card"><p class="mut">رقم جهازك: ${ID}</p>
  <input id="nm" placeholder="اسمك"><button onclick="ask(this)">إرسال الطلب</button><button class="sec" onclick="home()">رجوع</button></div>`)}
@@ -64,8 +78,8 @@ async function ask(b){
  POLL=setInterval(async()=>{const r=await api("pending_requests/"+ID);
   if(r&&r.status==="approved")enter({ph:r.pharmacy||"",uid:ID,username:r.name||ID,role:r.role||"user",byId:true});
   else if(r&&r.status==="rejected"){clearInterval(POLL);home();toast("الطلب اترفض","var(--short)")}},2500)}
-function enter(me){clearInterval(POLL);if(me.role!=="owner"){PH=me.ph||"";localStorage.setItem("jard_ph",PH)}ME=me;localStorage.setItem("jard_me",JSON.stringify(me));listen();go("work")}
-function logout(){localStorage.removeItem("jard_me");if(ES)ES.close();ME=null;SESS={};home()}
+function enter(me){clearInterval(POLL);if(me.role!=="owner"){PH=me.ph||"";localStorage.setItem("jard_ph",PH)}ME=me;localStorage.setItem("jard_me",JSON.stringify(me));token().then(()=>{listen();go("work")})}
+function logout(){localStorage.removeItem("jard_me");localStorage.removeItem("jard_auth");AUTH=null;if(ES)ES.close();ME=null;SESS={};home()}
 
 function go(t){stopCam();TAB=t;
  const tabs=[["work","الجرد"]].concat(ME.role==="owner"?[["reqs","الطلبات"],["users","الحسابات"],["adm","الإدارة"]]:[]).concat([["me","حسابي"]]);
@@ -80,7 +94,7 @@ function scansAll(){const a={...(SESS.scans||{})};Q.forEach(j=>{if(!SESS.sheet_i
 async function flush(){if(BUSY||!UP)return status();BUSY=true;
  try{while(Q.length){const j=Q[0];if(j.sid===(SESS.sheet_id||"")){await api("active_session/scans/"+j.id,"PUT",j.body);(SESS.scans=SESS.scans||{})[j.id]=j.body}Q.shift();saveQ();status()}}
  catch(e){}BUSY=false;status()}
-function listen(){if(ES)ES.close();UP=false;SEEN=Date.now();ES=new EventSource(DB+"/"+pfx()+"active_session.json");
+function listen(){if(ES)ES.close();UP=false;SEEN=Date.now();ES=new EventSource(DB+"/"+pfx()+"active_session.json"+(AUTH&&AUTH.e>Date.now()?"?auth="+AUTH.t:""));ES.addEventListener("auth_revoked",()=>token().then(listen));
  const on=e=>{SEEN=Date.now();UP=true;const m=JSON.parse(e.data),keys=m.path.split("/").filter(Boolean);
   const changes=e.type==="patch"?Object.entries(m.data||{}).map(([k,v])=>[keys.concat(k.split("/")),v]):[[keys,m.data]];
   for(const[ks,v]of changes){if(!ks.length){SESS=v||{};continue}let o=SESS;for(const x of ks.slice(0,-1)){if(!o[x]||typeof o[x]!=="object")o[x]={};o=o[x]}
