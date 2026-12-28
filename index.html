@@ -41,12 +41,30 @@ setInterval(loadFmt,60000);
 // choose the barcode system from a list, then apply it to the chosen pharmacy
 let FPH=null;
 const fpath=()=>(FPH?`pharmacies/${FPH}/`:"")+"scanfmt";
-async function fmtPage(){const l=await api("pharmacies_list").catch(()=>null)||{};if(FPH===null)FPH=PH;const cur=await api(fpath()).catch(()=>"")||"";
+// words: كود / تاريخ / تشغيلة. A number after a word is its length (كود5). " أو " separates several formats
+// [اسم] or [اسم:5] is a field the owner names; its value is saved with the scan
+let FIELDS={},EX=null;
+function fmtOne(raw,f){f=f.replace(/[٠-٩]/g,x=>"٠١٢٣٤٥٦٧٨٩".indexOf(x));const names=[];
+ const re=f.split(/(\[[^\]]+\]|(?:كود|تاريخ|تشغيلة)\d*)/).map(p=>{const x=p.match(/^\[([^\]:]+)(?::(\d+))?\]$/);
+  if(x){names.push(x[1].replace(/[.#$\/\[]/g," ").trim());return `(?<x${names.length-1}>${x[2]?`.{${x[2]}}`:".+?"})`}
+  const t=p.match(/^(كود|تاريخ|تشغيلة)(\d*)$/);if(!t)return p.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");const n=t[2];
+  return t[1]==="كود"?(n?`(?<c>.{${n}})`:"(?<c>.+?)"):t[1]==="تاريخ"?(n?`(?<d>\\d{${n}})`:"(?<d>\\d{6}|\\d{4}|\\d{1,2}/\\d{2,4})"):(n?`.{${n}}`:".*?")}).join("");
+ try{const m=raw.match(new RegExp("^"+re+"$"));if(!m||!m.groups||!m.groups.c)return null;FIELDS={};names.forEach((n,i)=>FIELDS[n]=m.groups["x"+i].trim());
+  return m.groups.c.trim()+(m.groups.d?"$"+m.groups.d:"")}catch(e){return null}}
+function fmtParse(raw,f){FIELDS={};for(const one of f.split(" أو ")){const r=fmtOne(raw,one.trim());if(r)return r}return null}
+const extras=()=>{const t={};Object.values(scansAll()).forEach(s=>{if(s&&s.x){const k=norm(s.code);Object.entries(s.x).forEach(([n,v])=>{t[k]=t[k]||{};t[k][n]=t[k][n]||new Set;t[k][n].add(v)})}});return t};
+const exNames=()=>[...new Set(Object.values(scansAll()).flatMap(s=>s&&s.x?Object.keys(s.x):[]))];
+const allCols=()=>COLS.concat(exNames().map(n=>[n,n]));
+async function fmtPage(){const l=await api("pharmacies_list").catch(()=>null)||{};if(FPH===null)FPH=PH;const cur=await api(fpath()).catch(()=>"")||"",own=cur&&cur!=="dash";
  page(`<h2>نظام الباركود</h2><button class="sec" onclick="go('work')">رجوع</button><div class="card">الصيدلية
  <select onchange="FPH=this.value;fmtPage()">${[["","الصيدلية الرئيسية"],...Object.entries(l)].map(([k,n])=>`<option value="${k}" ${k===FPH?"selected":""}>${esc(n)}</option>`).join("")}</select>
- النظام<select id="fmt"><option value="" ${cur?"":"selected"}>كود$تاريخ</option><option value="dash" ${cur?"selected":""}>كود-رقم التشغيلة (4684-12)</option></select>
+ النظام<select id="fmt"><option value="" ${cur?"":"selected"}>كود$تاريخ</option><option value="dash" ${cur==="dash"?"selected":""}>كود-تشغيلة</option><option value="own" ${own?"selected":""}>صيغة أكتبها</option></select>
+ <input id="own" placeholder="مثال: كود-تشغيلة-[سعر]-[مورد]" value="${own?esc(cur):""}">
+ <input id="try" placeholder="جرب: اكتب أو امسح باركود" autocapitalize="off" oninput="tryFmt()"><div id="tried" class="mut"></div>
  <button class="ok" onclick="saveFmt()">تطبيق على الصيدلية</button></div>`)}
-async function saveFmt(){const v=$("fmt").value;try{await api(fpath(),"PUT",v);if(FPH===PH)FMT=v;toast("اتطبق")}catch(e){toast("ماتحفظش، اتأكد من النت","var(--short)")}}
+const pickedFmt=()=>$("fmt").value==="own"?$("own").value.trim():$("fmt").value;
+function tryFmt(){const v=pickedFmt(),raw=$("try").value.trim(),f=v==="dash"?"كود-تشغيلة":v||"كود$تاريخ",r=fmtParse(raw,f);const fx=r?Object.entries(FIELDS).map(([n,v])=>" | "+n+": "+v).join(""):"";$("tried").textContent=!raw?"":r?"الكود: "+r.split("$")[0]+(r.includes("$")?" | التاريخ: "+r.split("$")[1]:"")+fx:"الصيغة مش مطابقة"}
+async function saveFmt(){const v=pickedFmt();if($("fmt").value==="own"&&!v.includes("كود"))return toast("لازم الصيغة فيها كلمة كود","var(--short)");try{await api(fpath(),"PUT",v);if(FPH===PH)FMT=v;toast("اتطبق")}catch(e){toast("ماتحفظش، اتأكد من النت","var(--short)")}}
 // letters typed while the keyboard is Arabic
 const unarabic=c=>/[\u0600-\u06ff]/.test(c)?c.replace(/لا/g,"b").replace(/[ضصثقفغعهخحشسيبلاتنمئءؤرىة]/g,x=>"qwertyuiopasdfghjklzxcvnm"["ضصثقفغعهخحشسيبلاتنمئءؤرىة".indexOf(x)]):c;
 if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload());
@@ -130,8 +148,8 @@ function rows(){const t={};Object.values(scansAll()).forEach(s=>{if(s&&s.code){c
 // Excel-like table: choose columns, filter each one, sort; the owner can also filter by user
 const COLS=[["code","الكود"],["name","الاسم"],["exp","الصلاحية"],["system","الكمبيوتر"],["act","الفعلي"],["d","الفرق"],["price","السعر"]];
 let GH=null,GF={},GS=["",1],WHO="";
-const gridCols=()=>COLS.filter(c=>!GH.includes(c[0]));
-function gridData(){let l=rows();
+const gridCols=()=>allCols().filter(c=>!GH.includes(c[0]));
+function gridData(){const ex=extras();let l=rows().map(r=>({...r,...Object.fromEntries(Object.entries(ex[r.key]||{}).map(([n,v])=>[n,[...v].join("، ")]))}));
  if(WHO){const t={};Object.values(scansAll()).forEach(s=>{if(s&&s.code&&s.by===WHO){const k=norm(s.code);t[k]=(t[k]||0)+Number(s.qty||0)}});
   l=l.filter(r=>t[r.key]).map(r=>({...r,act:Math.round(t[r.key]*1000)/1000,d:Math.round((t[r.key]-r.system)*1000)/1000}))}
  const ok=(v,f)=>{const m=f.match(/^([<>=])\s*(-?[\d.]+)$/);if(!m)return String(v??"").toLowerCase().includes(f.toLowerCase());const a=Number(v),b=Number(m[2]);return m[1]===">"?a>b:m[1]==="<"?a<b:a===b};
@@ -145,7 +163,7 @@ addEventListener("DOMContentLoaded",()=>{const w=work;work=function(){w.apply(th
 function gridPage(){TAB="grid";GH=GH||JSON.parse(localStorage["jcols"+ME.username]||"[]");const c=gridCols();
  const users=[...new Set(Object.values(scansAll()).map(s=>s&&s.by).filter(Boolean))];
  page(`<h2>جدول وفلتر</h2><button class="sec" onclick="go('work')">رجوع</button>
- <div class="card">${COLS.map(([k,n])=>`<label style="margin-inline-end:10px;white-space:nowrap"><input type="checkbox" style="width:auto" ${GH.includes(k)?"":"checked"} onchange="gridToggle('${k}')"> ${n}</label>`).join("")}</div>
+ <div class="card">${allCols().map(([k,n])=>`<label style="margin-inline-end:10px;white-space:nowrap"><input type="checkbox" style="width:auto" ${GH.includes(k)?"":"checked"} onchange="gridToggle('${k}')"> ${n}</label>`).join("")}</div>
  ${ME.role==="owner"?`<select onchange="WHO=this.value;gridBody()"><option value="">كل المستخدمين</option>${users.map(u=>`<option ${u===WHO?"selected":""}>${esc(u)}</option>`).join("")}</select>`:""}
  <p class="mut">في خانات الأرقام اكتب &gt;0 أو &lt;0 أو =5</p><div id="gcount"></div><button onclick="gridExport()">تصدير اللي ظاهر Excel</button>
  <div style="overflow:auto"><table class="grid"><thead><tr>${c.map(([k,n])=>`<th onclick="gridSort('${k}')">${n} ↕</th>`).join("")}</tr><tr>${c.map(([k])=>`<th><input data-k="${k}" value="${esc(GF[k]||"")}" oninput="GF[this.dataset.k]=this.value;gridBody()"></th>`).join("")}</tr></thead><tbody id="gbody"></tbody></table></div>`);gridBody()}
@@ -178,7 +196,7 @@ function matchedPage(){const l=rows().filter(x=>x.st==="ok"),t=l.reduce((a,x)=>a
 // show the item that was just counted and jump to it
 function showHit(k){const r=rows().find(x=>x.key===k),a=$("app");if(!r||!a)return;let c=$("hit");if(!c){c=document.createElement("div");c.id="hit";a.prepend(c)}
  const col=r.d===0?"#168a5b":r.d>0?"#b86e00":"#b3261e";
- c.innerHTML=`<div class="card" style="background:${col};color:#fff"><h3 style="background:none;color:#fff">${esc(r.name||r.code)}</h3>الكود: ${esc(r.code)} ${esc(r.exp||"")}<br>الكمبيوتر: <b>${r.system}</b> · الفعلي: <b>${r.act}</b> · الفرق: <b>${r.d}</b></div>`;
+ c.innerHTML=`<div class="card" style="background:${col};color:#fff"><h3 style="background:none;color:#fff">${esc(r.name||r.code)}</h3>الكود: ${esc(r.code)} ${esc(r.exp||"")}<br>الكمبيوتر: <b>${r.system}</b> · الفعلي: <b>${r.act}</b> · الفرق: <b>${r.d}</b>${EX?"<br>"+Object.entries(EX).map(([n,v])=>esc(n)+": "+esc(v)).join(" · "):""}</div>`;
  setTimeout(()=>c.scrollIntoView({behavior:"smooth",block:"start"}),50)}
 // tools shown on top of the counting page
 const baseWork=()=>{const t=document.createElement("div");t.className="tools";
@@ -189,10 +207,14 @@ async function send(){
  if(ASK){$("code").value="";return}
  const raw=$("code").value.trim(),qty=Number($("qty").value.replace(/[,٫]/,"."));if(!raw)return;$("code").value="";if(!(typeof LASTAT==="number"&&Date.now()-LASTAT<500))$("code").focus();
  if(!qty)return toast("الكمية غلط","var(--short)");
- let k=norm(FMT==="dash"&&!rows().some(r=>r.code===raw)?raw.split("-")[0]:raw);const all=rows(),by=c=>all.filter(r=>r.key.split("$")[0]===c);let same=by(k.split("$")[0]);
+ // code-batch labels keep the item code exactly as printed, letters included
+ const exact=rows().some(r=>r.code===raw),t=FMT&&FMT!=="dash"&&!exact?fmtParse(raw,FMT):null;
+ EX=t&&Object.keys(FIELDS).length?FIELDS:null;
+ const dashed=!t&&!raw.includes("$")&&raw.includes("-")&&!rows().some(r=>r.code===raw);
+ let k=norm(t||(dashed?raw.split("-")[0].trim():raw));const all=rows(),by=c=>all.filter(r=>r.key.split("$")[0]===c);let same=by(k.split("$")[0]);
  if(!same.length){const c=unarabic(k.split("$")[0]).toLowerCase().replace(/^0+/,"");same=all.filter(r=>r.key.split("$")[0].toLowerCase()===c);
   // drop extra letters only from long codes: a short one like c3 must never become item 3
-  if(!same.length){const n=c.replace(/\D/g,"").replace(/^0+/,"");if(n.length>=4)same=by(n)}
+  if(!same.length&&!dashed&&!t){const n=c.replace(/\D/g,"").replace(/^0+/,"");if(n.length>=4)same=by(n)}
   if(same.length)k=same[0].key.split("$")[0]+"$"+k.split("$")[1]}
  if(!same.length){navigator.vibrate&&navigator.vibrate([200,80,200]);alarm();return toast("الصنف مش موجود","var(--short)")}
  if(same.every(r=>r.key.endsWith("$")))k=same[0].key;
@@ -277,7 +299,7 @@ function copy(t){const a=document.createElement("textarea");a.value=t;document.b
 function act(e,what,k){e.stopPropagation();const r=rows().find(x=>x.key===k);if(!r)return;
  if(what==="who")who(k);else if(what==="del")delItem(r);else if(what==="edit")editAct(k);else if(what==="code")copy(r.code);else if(what==="name")copy(r.name);else if(what==="exp")copy(r.exp);
  else if(r.act&&confirm("تصفّر العدد الفعلي لـ "+r.name+"؟"))adjust(k,-r.act)}
-function adjust(k,qty,extra){Q.push({id:`${Date.now()}_${Math.random().toString(16).slice(2,7)}`,sid:SESS.sheet_id||"",body:{code:k,qty,by:ME.username,device:ID,time:now(),...extra}});
+function adjust(k,qty,extra){Q.push({id:`${Date.now()}_${Math.random().toString(16).slice(2,7)}`,sid:SESS.sheet_id||"",body:{code:k,qty,by:ME.username,device:ID,time:now(),...(EX&&qty>0?{x:EX}:{}),...extra}});
  saveQ();flush();if(TAB==="work")list();return Promise.resolve()}
 async function undo(){const all=Object.entries(scansAll()),done=new Set(all.map(([i,s])=>s.undoes).filter(Boolean));
  const mine=all.filter(([i,s])=>s.device===ID&&!s.undoes&&!done.has(i)).sort((a,b)=>b[1].time-a[1].time)[0];
