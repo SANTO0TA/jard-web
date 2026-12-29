@@ -36,7 +36,7 @@ let PH=localStorage.getItem("jard_ph")||"";
 const pfx=()=>PH?`pharmacies/${PH}/`:"";
 // barcode system of the selected pharmacy: "" is code$date, "dash" is code-batch
 let FMT="";
-const loadFmt=()=>api(pfx()+"scanfmt").then(v=>FMT=v||"").catch(()=>{});
+const loadFmt=()=>api(pfx()+"alias").then(v=>ALIAS=v||{}).catch(()=>{})&&api(pfx()+"scanfmt").then(v=>FMT=v||"").catch(()=>{});
 setInterval(loadFmt,60000);
 // choose the barcode system from a list, then apply it to the chosen pharmacy
 let FPH=null;
@@ -44,6 +44,14 @@ const fpath=()=>(FPH?`pharmacies/${FPH}/`:"")+"scanfmt";
 // words: كود / تاريخ / تشغيلة. A number after a word is its length (كود5). " أو " separates several formats
 // [اسم] or [اسم:5] is a field the owner names; its value is saved with the scan
 let FIELDS={},EX=null;
+// barcode number -> sheet code, learned once per pharmacy (labels of lettered codes carry a number)
+let ALIAS={};
+function linkCode(num){ASK=true;const m=document.createElement("div");m.className="ask";
+ m.innerHTML=`<div class="card"><h3>الرقم ${num} مش في الشيت</h3>لو ده ملصق صنف موجود، اكتب اسمه أو كوده واختاره، وهيتحفظ<input placeholder="اسم الصنف أو كوده" autocapitalize="off"><div class="found"></div><button class="sec">إلغاء</button></div>`;
+ document.body.appendChild(m);const inp=m.querySelector("input"),box=m.querySelector(".found");const close=()=>{ASK=false;m.remove()};
+ inp.oninput=()=>{const q=inp.value.trim().toLowerCase();box.innerHTML="";if(!q)return;rows().filter(r=>String(r.code).toLowerCase()===q||String(r.name).toLowerCase().includes(q)).slice(0,6).forEach(r=>{const b=document.createElement("button");b.textContent=r.name+" ("+r.code+")";
+  b.onclick=async()=>{ALIAS[num]=r.code;close();api(pfx()+"alias/"+num,"PUT",r.code).catch(()=>toast("الربط ماتحفظش على النت","var(--short)"));$("code").value=num;await send()};box.appendChild(b)})};
+ m.querySelector("button.sec").onclick=close;inp.focus()}
 function fmtOne(raw,f){f=f.replace(/[٠-٩]/g,x=>"٠١٢٣٤٥٦٧٨٩".indexOf(x));const names=[];
  const re=f.split(/(\[[^\]]+\]|(?:كود|تاريخ|تشغيلة)\d*)/).map(p=>{const x=p.match(/^\[([^\]:]+)(?::(\d+))?\]$/);
   if(x){names.push(x[1].replace(/[.#$\/\[]/g," ").trim());return `(?<x${names.length-1}>${x[2]?`.{${x[2]}}`:".+?"})`}
@@ -211,12 +219,15 @@ async function send(){
  const exact=rows().some(r=>r.code===raw),t=FMT&&FMT!=="dash"&&!exact?fmtParse(raw,FMT):null;
  EX=t&&Object.keys(FIELDS).length?FIELDS:null;
  const dashed=!t&&!raw.includes("$")&&raw.includes("-")&&!rows().some(r=>r.code===raw);
- let k=norm(t||(dashed?raw.split("-")[0].trim():raw));const all=rows(),by=c=>all.filter(r=>r.key.split("$")[0]===c);let same=by(k.split("$")[0]);
+ // pharmacy program labels are Codabar, e.g. C51867-28C: the item number is between the start letter and the dash
+ const cb=!exact&&raw.match(/^\D{0,2}(\d{3,})-\d+\D{0,2}$/);if(cb)EX=null;
+ let k=norm(cb?cb[1]:t||(dashed?raw.split("-")[0].trim():raw));
+ const num=k.split("$")[0];if(ALIAS[num])k=ALIAS[num]+"$"+k.split("$")[1];const all=rows(),by=c=>all.filter(r=>r.key.split("$")[0]===c);let same=by(k.split("$")[0]);
  if(!same.length){const c=unarabic(k.split("$")[0]).toLowerCase().replace(/^0+/,"");same=all.filter(r=>r.key.split("$")[0].toLowerCase()===c);
   // drop extra letters only from long codes: a short one like c3 must never become item 3
   if(!same.length&&!dashed&&!t){const n=c.replace(/\D/g,"").replace(/^0+/,"");if(n.length>=4)same=by(n)}
   if(same.length)k=same[0].key.split("$")[0]+"$"+k.split("$")[1]}
- if(!same.length){navigator.vibrate&&navigator.vibrate([200,80,200]);alarm();return toast("الصنف مش موجود","var(--short)")}
+ if(!same.length){navigator.vibrate&&navigator.vibrate([200,80,200]);alarm();toast("الصنف مش موجود","var(--short)");if(/^\d{3,}$/.test(num))linkCode(num);return}
  if(same.every(r=>r.key.endsWith("$")))k=same[0].key;
  if(k.endsWith("$"))k=(same.find(r=>r.act<r.system)||same[0]).key;
  $("qty").value=1;
