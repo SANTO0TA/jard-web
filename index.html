@@ -20,7 +20,73 @@ button{background:var(--main);color:#fff;border:0;font-weight:bold}button:active
 .item b{display:block;margin-bottom:5px}.nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:10px;background:var(--card)}
 .nav button{margin:0;background:transparent;color:var(--mut);flex:1 1 0;min-width:0;width:auto;padding:10px 2px;font-size:13px;white-space:nowrap}.nav .on{background:var(--main);color:#fff}
 #toast{position:fixed;top:14px;left:14px;right:14px;padding:14px;border-radius:99px;text-align:center;font-weight:bold;display:none;z-index:9}
-</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jard"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>.ask{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}.ask .card{width:100%;max-width:380px}.card{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(.92);opacity:0}}button{transition:transform .15s,background .25s}button:active{transform:scale(.95)}h2{background:linear-gradient(90deg,#5b6ee1,#2fd39e);-webkit-background-clip:text;background-clip:text;color:transparent}</style><style>.grid{border-collapse:collapse;font-size:12px}.grid th,.grid td{border:1px solid #8884;padding:4px 6px;white-space:nowrap}.grid input{width:80px;padding:3px;margin:0}</style><style>.tools{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.tools button{width:auto;flex:none;font-size:13px;padding:8px 12px;margin:0;white-space:nowrap}</style></head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
+</style><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jard"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><style>.ask{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}.ask .card{width:100%;max-width:380px}.card{animation:pop .3s ease-out}@keyframes pop{from{transform:scale(.92);opacity:0}}button{transition:transform .15s,background .25s}button:active{transform:scale(.95)}h2{background:linear-gradient(90deg,#5b6ee1,#2fd39e);-webkit-background-clip:text;background-clip:text;color:transparent}</style><style>.grid{border-collapse:collapse;font-size:12px}.grid th,.grid td{border:1px solid #8884;padding:4px 6px;white-space:nowrap}.grid input{width:80px;padding:3px;margin:0}</style><style>.tools{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.tools button{width:auto;flex:none;font-size:13px;padding:8px 12px;margin:0;white-space:nowrap}</style><style>
+:root{--bg:#0b0f1e;--card:#141a2e;--in:#0e1324;--line:#27304a;--txt:#eef0fb;--mut:#9aa3bf;--main:#6366f1;--ok:#10b981;--over:#eab308;--short:#f4718a}
+input,select,button{border-radius:14px}.card{border-radius:18px}h2{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--txt)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}.top .ic{width:44px;height:44px;border-radius:14px;background:#6366f133;display:flex;align-items:center;justify-content:center;font-size:22px}
+.top h1{margin:0;font-size:19px;text-align:start}.top small{color:var(--mut)}
+.bar{height:6px}.bar i{background:linear-gradient(90deg,#6366f1,#10b981)}
+.scan{display:flex;gap:8px}.scan input{flex:1}.scan button{width:52px;flex:none;font-size:22px;background:var(--line)}
+.row .sec,#qty{border:1px solid var(--line);background:var(--in);font-size:18px}.quick button{font-size:13px;padding:9px 2px}
+.row .ok{flex:2;box-shadow:0 6px 18px #10b98155}
+.stats{overflow-x:auto}.stats div{min-width:72px;background:var(--card);border:1px solid var(--line)}.stats .on{border-color:var(--main);background:#6366f122}
+.stats div:nth-child(2){color:#34d399}.stats div:nth-child(3){color:var(--over)}.stats div:nth-child(4){color:var(--short)}
+.filters{display:flex;gap:8px}.filters input{flex:2}.filters select{flex:1;width:auto}
+.item,.item.ok{border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.ih,.ib{display:flex;justify-content:space-between;align-items:center;gap:8px}.item .ih b{margin:0}.ib{margin-top:8px;font-size:13px;color:var(--mut)}.ib strong{color:var(--txt);font-size:16px}
+.badge{font-size:11px;padding:3px 12px;border-radius:99px;white-space:nowrap;background:var(--line)}.badge.ok{background:#10b98122;color:#34d399}.badge.over{background:#eab30822;color:var(--over)}.badge.short{background:#f4718a22;color:var(--short)}
+.chip{background:var(--in);border-radius:6px;padding:2px 8px;margin-inline-end:6px}
+.nav{border-top:1px solid var(--line)}.nav button i{display:block;font-style:normal;font-size:18px}.nav .on{background:#6366f133;color:#a5b4fc}
+</style><style id="theme">
+:root{--bg:#0b0f1e;--card:#141a2e;--in:#0e1324;--line:#27304a;--txt:#eef0fb;--mut:#9aa3bf;--main:#6366f1;--ok:#10b981;--over:#eab308;--short:#f4718a;--danger:#e5485d;
+ --r-card:18px;--r-ctl:14px;--gap:10px;--nav-h:82px;--top-h:44px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+html{direction:rtl;scroll-padding-top:calc(var(--top-h) + var(--safe-t))}
+body{direction:rtl;text-align:right;background:var(--bg);color:var(--txt);font-family:"Segoe UI","Noto Sans Arabic",Tahoma,sans-serif;line-height:1.5;
+ padding:calc(var(--top-h) + var(--safe-t)) 14px calc(var(--nav-h) + var(--safe-b) + 24px)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(var(--top-h) + var(--safe-t));background:var(--bg);z-index:5}
+.card,.item{border-radius:var(--r-card)}
+.card{background:var(--card);border:1px solid var(--line);margin-bottom:var(--gap)}
+input,select,textarea,button{border-radius:var(--r-ctl);font-family:inherit}
+input,select,textarea{background:var(--in);color:var(--txt);border:1px solid var(--line)}
+input:focus,select:focus{outline:2px solid var(--main);outline-offset:0}
+button.ok{background:var(--ok);color:#04261a}
+button.bad,button.danger{background:var(--danger);color:#fff}
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:8;display:flex;gap:6px;padding:10px 10px calc(10px + var(--safe-b));background:var(--card);border-top:1px solid var(--line)}
+.nav button{min-height:60px;border-radius:var(--r-ctl);color:var(--mut)}
+.nav button.on{background:var(--main);color:#fff}
+#net{position:fixed!important;top:calc(8px + var(--safe-t))!important;bottom:auto!important;left:12px!important;z-index:10;font-size:12px!important;padding:4px 14px!important;
+ background:#10b98122!important;color:#34d399;border:1px solid #10b98155}
+#net:empty{display:none}
+#net[data-state="off"]{background:#e5485d22!important;color:#ff9dab;border-color:#e5485d77}
+#net[data-state="busy"]{background:#eab30822!important;color:var(--over);border-color:#eab30866}
+#toast{z-index:30;top:calc(8px + var(--safe-t))}
+</style>
+<style id="work-page">
+.wp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}.wp-head h1{margin:0;font-size:17px}.wp-head small{color:var(--mut);font-size:12px}
+.wp-head+.bar{margin:0 0 8px;height:4px}
+.tools{padding-bottom:4px;margin-bottom:6px}.tools button{padding:5px 10px;font-size:12px;min-height:0}
+.wcard{padding:10px;margin-bottom:8px}.wcard input,.wcard button{margin:0;min-height:44px}
+.wline{display:flex;gap:6px;margin-bottom:6px}.wline:last-child{margin-bottom:0}.wline>*{flex:1;min-width:0}
+.wline #code{flex:3}.wline .cambtn{flex:1;background:var(--line)}
+.wline #qty{text-align:center;font-weight:bold;font-size:18px}.wline .step{font-size:22px;padding:0}
+.wline.quick button{min-height:34px;font-size:12px;padding:4px;background:var(--in);border:1px solid var(--line)}
+.wline .ok{flex:2;font-size:17px;font-weight:bold;box-shadow:0 4px 14px #10b98144}
+#info{display:block;font-size:11px;margin:0 2px 4px;white-space:nowrap;overflow-x:auto}
+#stats.stats{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;padding-bottom:2px}
+#stats.stats div{flex:1 0 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 10px;border-radius:99px;font-size:12px}
+#stats.stats div b{font-size:14px;margin:0;display:inline}
+.filters{position:sticky;top:calc(var(--top-h) + var(--safe-t));z-index:4;background:var(--bg);padding:6px 0;display:flex;gap:6px}
+.filters input,.filters select{margin:0;min-height:42px}.filters input{flex:2;min-width:0}.filters select{flex:1;min-width:128px;padding-inline:8px}
+#list{min-height:45vh}#list .item{padding:10px 12px;margin-bottom:6px}#list .ib{margin-top:4px}#list>p{text-align:center;padding:28px 12px}
+</style>
+<style id="scan-icon">.codebox{position:relative}.codebox #code{width:100%;box-sizing:border-box;padding-left:56px}.codebox .cambtn{position:absolute;left:4px;top:4px;bottom:4px;width:46px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:var(--line);color:var(--txt)}</style>
+</head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
+<script>
+// colour the connection badge from its text; the existing status() logic is unchanged
+(()=>{const n=document.getElementById("net");if(!n)return;const paint=()=>{const t=n.textContent;n.dataset.state=t.startsWith("مفيش")?"off":t.startsWith("بيبعت")?"busy":"on"};
+new MutationObserver(paint).observe(n,{childList:true,characterData:true,subtree:true});paint()})();
+</script>
+
 <script src="xlsx.full.min.js"></script>
 <script src="html5-qrcode.min.js"></script>
 <script>
@@ -124,7 +190,7 @@ function logout(){localStorage.removeItem("jard_me");localStorage.removeItem("ja
 
 function go(t){stopCam();TAB=t;
  const tabs=[["work","الجرد"]].concat(ME.role==="owner"?[["reqs","الطلبات"],["users","الحسابات"],["adm","الإدارة"]]:[]).concat([["me","حسابي"]]);
- $("nav").innerHTML='<div class="nav">'+tabs.map(([k,n])=>`<button class="${k===t?"on":""}" onclick="go('${k}')">${n}</button>`).join("")+"</div>";
+ $("nav").innerHTML='<div class="nav">'+tabs.map(([k,n])=>`<button class="${k===t?"on":""}" onclick="go('${k}')"><i>${{"الجرد":"📋","الطلبات":"🛍️","الحسابات":"💲","الإدارة":"⚙️","حسابي":"👤"}[n]||""}</i>${n}</button>`).join("")+"</div>";
  if(t==="work")work();else if(t==="reqs")reqs();else if(t==="users")users();else if(t==="adm")adm();
  else page(`${logo}<h2>${esc(ME.username)}</h2><p class="mut" style="text-align:center">${ME.role==="owner"?"أونر":"مستخدم"} · ${ID}</p><div class="card">ضربت <b>${count(by()[ME.username])}</b> صنف في الجرد الحالي<button class="sec" style="margin-top:10px" onclick="showHistory()">تاريخ الجرود</button></div>${settings()}<button class="bad" onclick="logout()">تسجيل خروج</button>`)}
 
@@ -175,10 +241,16 @@ function gridPage(){TAB="grid";GH=GH||JSON.parse(localStorage["jcols"+ME.usernam
  ${ME.role==="owner"?`<select onchange="WHO=this.value;gridBody()"><option value="">كل المستخدمين</option>${users.map(u=>`<option ${u===WHO?"selected":""}>${esc(u)}</option>`).join("")}</select>`:""}
  <p class="mut">في خانات الأرقام اكتب &gt;0 أو &lt;0 أو =5</p><div id="gcount"></div><button onclick="gridExport()">تصدير اللي ظاهر Excel</button>
  <div style="overflow:auto"><table class="grid"><thead><tr>${c.map(([k,n])=>`<th onclick="gridSort('${k}')">${n} ↕</th>`).join("")}</tr><tr>${c.map(([k])=>`<th><input data-k="${k}" value="${esc(GF[k]||"")}" oninput="GF[this.dataset.k]=this.value;gridBody()"></th>`).join("")}</tr></thead><tbody id="gbody"></tbody></table></div>`);gridBody()}
-function work(){page(`<div class="card"><input id="code" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="الكود أو اضرب بالإسكانر">
- <div class="row"><button class="sec" onclick="step(-1)">−</button><input id="qty" inputmode="decimal" value="1" style="text-align:center"><button class="sec" onclick="step(1)">+</button></div>
- <div class="row"><button class="ok" onclick="send()">تسجيل</button><button class="sec" onclick="undo()">تراجع</button><button class="sec" onclick="camera()">كاميرا</button></div></div><select id="let" onchange="LETTER=this.value;list()"></select><p class="mut" id="info"></p><div class="stats" id="stats"></div><div class="bar"><i id="prog"></i></div>
- <input id="q" placeholder="بحث بالاسم أو الكود" oninput="list()"><div id="cam" style="max-width:320px;margin:0 auto 10px;border-radius:18px;overflow:hidden"></div><div id="list"></div>`);
+const quick=n=>{const q=Number($("qty").value)||0;$("qty").value=q===1?n:q+n};
+function work(){page(`<div class="wp-head"><h1>جرد الصيدلية</h1><small id="sum"></small></div><div class="bar"><i id="prog"></i></div>
+ <div class="card wcard">
+  <div class="wline codebox"><input id="code" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="الكود أو اضرب بالإسكانر"><button class="cambtn" onclick="camera()" aria-label="كاميرا" title="كاميرا"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10.3 8v5M13.7 8v8M17 8v5M10.3 16h.01M17 16h.01"/></svg></button></div>
+  <div class="wline"><button class="sec step" onclick="step(-1)">−</button><input id="qty" inputmode="decimal" value="1"><button class="sec step" onclick="step(1)">+</button></div>
+  <div class="wline"><button class="ok" onclick="send()">✓ تسجيل</button><button class="sec" onclick="undo()">↶ تراجع</button></div>
+ </div>
+ <p class="mut" id="info"></p><div class="stats" id="stats"></div>
+ <div class="filters"><input id="q" placeholder="🔍 بحث بالاسم أو الكود" oninput="list()"><select id="let" onchange="LETTER=this.value;list()"></select></div>
+ <div id="cam" style="max-width:320px;margin:0 auto 8px;border-radius:18px;overflow:hidden"></div><div id="list"></div>`);
  $("code").onkeydown=e=>{if(e.key==="Enter")send()};list()}
 function step(n){$("qty").value=Math.max(1,(Number($("qty").value)||0)+n)}
 function setF(f){FILTER=f;list()}
@@ -188,9 +260,10 @@ function list(){if(!$("list"))return;const every=rows(),all=every.filter(r=>!LET
  $("info").textContent=`${c.length} صنف | مخلّص ${c.filter(x=>x.every(Boolean)).length} | جزئي ${c.filter(x=>x.some(Boolean)&&!x.every(Boolean)).length} | ما بدأش ${c.filter(x=>!x.some(Boolean)).length}`;
  $("stats").innerHTML=[["all","الكل"],["ok","مظبوط"],["over","زيادة"],["short","ناقص"],["none","باقي"]].map(([k,n])=>
   `<div class="${FILTER===k?"on":""}" onclick="setF('${k}')"><b>${k==="all"?all.length:all.filter(r=>r.st===k).length}</b>${n}</div>`).join("");
+ const done=all.filter(r=>r.st!=="none").length;$("sum").textContent=`تم جرد ${done} من ${all.length} أصناف (${all.length?Math.round(100*done/all.length):0}%)`;
  $("prog").style.width=(all.length?100*all.filter(r=>r.st!=="none").length/all.length:0)+"%";
  const v=all.filter(r=>(FILTER==="all"||r.st===FILTER)&&(String(r.name).toLowerCase().includes(q)||String(r.code).includes(q)));
- $("list").innerHTML=v.slice(0,60).map(r=>`<div class="item ${r.st}" onclick="pick('${esc(r.key)}')" oncontextmenu="editAct('${esc(r.key)}');return false"><b>${esc(r.name)}</b><span class="mut">${esc(r.code)} · ${esc(r.exp)}<br>كمبيوتر ${r.system} · فعلي ${r.act} · فرق ${r.d}</span>${SEL===r.key?`<div class="row" style="margin-top:8px;flex-wrap:wrap">${[["edit","تعديل"],["code","نسخ الكود"],["name","الاسم"],["exp","التاريخ"],["zero","تصفير"],["who","مين ضربه"],["del","مسح"]].map(([w,n])=>`<button class="sec" style="padding:8px 2px;font-size:12px" onclick="act(event,'${w}','${esc(r.key)}')">${n}</button>`).join("")}</div>`:""}</div>`).join("")
+ $("list").innerHTML=v.slice(0,60).map(r=>`<div class="item ${r.st}" onclick="pick('${esc(r.key)}')" oncontextmenu="editAct('${esc(r.key)}');return false"><div class="ih"><b>${esc(r.name)}</b><span class="badge ${r.st}">${{ok:"مظبوط",over:"زيادة",short:"ناقص"}[r.st]||"باقي"}</span></div><div class="ib"><span><span class="chip">${esc(r.code)}</span>الرصيد: ${r.system}${r.exp?" · "+esc(r.exp):""}</span><span>الفعلي: <strong>${r.act}</strong>${r.st==="over"||r.st==="short"?` (${r.d>0?"+":""}${r.d})`:""}</span></div>${SEL===r.key?`<div class="row" style="margin-top:8px;flex-wrap:wrap">${[["edit","تعديل"],["code","نسخ الكود"],["name","الاسم"],["exp","التاريخ"],["zero","تصفير"],["who","مين ضربه"],["del","مسح"]].map(([w,n])=>`<button class="sec" style="padding:8px 2px;font-size:12px" onclick="act(event,'${w}','${esc(r.key)}')">${n}</button>`).join("")}</div>`:""}</div>`).join("")
   ||'<p class="mut" style="text-align:center">مفيش أصناف. ارفع الشيت من الكمبيوتر أو غيّر البحث.</p>';
  if(v.length>60)$("list").innerHTML+=`<p class="mut">ظاهر 60 من ${v.length}، استخدم البحث</p>`}
 function pick(k){$("code").value=k;SEL=SEL===k?"":k;list()}
@@ -210,7 +283,7 @@ function showHit(k){const r=rows().find(x=>x.key===k),a=$("app");if(!r||!a)retur
 const baseWork=()=>{const t=document.createElement("div");t.className="tools";
  const b=[["جدول وفلتر","gridPage()"],["قرب الانتهاء","soonPage()"]];
  if(ME.role==="owner")b.push(["إجمالي المظبوط","matchedPage()"],["تقرير الناقص","shortPage()"],["نظام الباركود","fmtPage()"]);
- t.innerHTML=b.map(([n,f])=>`<button class="sec" onclick="TAB='tools';${f}">${n}</button>`).join("");$("app").prepend(t)};
+ t.innerHTML=b.map(([n,f])=>`<button class="sec" onclick="TAB='tools';${f}">${n}</button>`).join("");const h=document.querySelector(".wp-head");h?h.nextElementSibling.after(t):$("app").prepend(t)};
 async function send(){
  if(ASK){$("code").value="";return}
  const raw=$("code").value.trim(),qty=Number($("qty").value.replace(/[,٫]/,"."));if(!raw)return;$("code").value="";if(!(typeof LASTAT==="number"&&Date.now()-LASTAT<500))$("code").focus();
@@ -296,7 +369,7 @@ async function editAct(k){const r=rows().find(x=>x.key===k),v=prompt(r.name+"\n�
 api("branding/logo").then(d=>{if(d)localStorage.setItem("jard_logo",d);else localStorage.removeItem("jard_logo")}).catch(()=>{});
 
 let SEL="",LETTER="",LAST="";
-const THEMES={"ليلي":["#11131f","#1a1d2e","#141726","#2c3150","#eceefa","#a3a8c3","#6672d9"],"فاتح":["#f4f3ee","#ffffff","#fbfbf8","#d5ddd9","#2f3e46","#6f7f80","#3f7d6e"],"أزرق":["#0f1b2d","#172a45","#122138","#27446a","#e8f1ff","#9db4d3","#2f80ed"]};
+const THEMES={"ليلي":["#0b0f1e","#141a2e","#0e1324","#27304a","#eef0fb","#9aa3bf","#6366f1"],"فاتح":["#f4f3ee","#ffffff","#fbfbf8","#d5ddd9","#2f3e46","#6f7f80","#3f7d6e"],"أزرق":["#0f1b2d","#172a45","#122138","#27446a","#e8f1ff","#9db4d3","#2f80ed"]};
 function theme(n){const t=THEMES[n]||THEMES["ليلي"];["bg","card","in","line","txt","mut","main"].forEach((k,i)=>document.documentElement.style.setProperty("--"+k,t[i]));localStorage.setItem("jard_theme",n)}
 theme(localStorage.getItem("jard_theme"));
 const letter=r=>String(r.name).trim().charAt(0).toUpperCase();
