@@ -40,7 +40,7 @@
   const css = document.createElement('style');
   css.textContent = 'body{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(92px + env(safe-area-inset-bottom))}'
     + '.nav{padding-bottom:calc(10px + env(safe-area-inset-bottom))}#toast{top:calc(14px + env(safe-area-inset-top))}'
-    + '#net{bottom:calc(74px + env(safe-area-inset-bottom))!important}';
+    + '#net{bottom:auto!important}';
   document.head.appendChild(css);
 })();
 

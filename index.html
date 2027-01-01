@@ -80,7 +80,7 @@ button.bad,button.danger{background:var(--danger);color:#fff}
 #list{min-height:45vh}#list .item{padding:10px 12px;margin-bottom:6px}#list .ib{margin-top:4px}#list>p{text-align:center;padding:28px 12px}
 </style>
 <style id="scan-icon">.codebox{position:relative}.codebox #code{width:100%;box-sizing:border-box;padding-left:56px}.codebox .cambtn{position:absolute;left:4px;top:4px;bottom:4px;width:46px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:var(--line);color:var(--txt)}</style>
-</head><body><script src="before.js"></script><div id="toast"></div><div id="net" style="position:fixed;bottom:74px;left:10px;font-size:11px;padding:3px 10px;border-radius:99px;background:var(--line)"></div><div id="app"></div><div id="nav"></div>
+</head><body><script src="before.js"></script><div id="toast"></div><div id="net"></div><div id="app"></div><div id="nav"></div>
 <script>
 // colour the connection badge from its text; the existing status() logic is unchanged
 (()=>{const n=document.getElementById("net");if(!n)return;const paint=()=>{const t=n.textContent;n.dataset.state=t.startsWith("مفيش")?"off":t.startsWith("بيبعت")?"busy":"on"};
@@ -459,4 +459,31 @@ function soonPage(){const l=soonList();
 function exportSoon(){const l=soonList();if(!l.length||!window.XLSX)return toast("مفيش بيانات");
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["الكود","الصلاحية","اسم الصنف","رصيد الكمبيوتر","الفعلي","الحالة"],...l.map(x=>[x.code,x.exp,x.name,x.system,x.act,leftText(x.left)])]),"قرب الانتهاء");wb.Workbook={Views:[{RTL:true}]};
  Android.save("jard-expiry.xlsx",XLSX.write(wb,{type:"base64",bookType:"xlsx"}))}
-</script><script src="barcode.js"></script><script src="after.js"></script></body></html>
+</script><script src="barcode.js"></script><script src="after.js"></script>
+<style id="fix-net-badge">
+  #net {
+    position: fixed !important;
+    top: calc(8px + var(--safe-t, 0px)) !important;
+    left: 12px !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: auto !important;
+    max-width: 160px !important;
+    height: auto !important;
+    max-height: 28px !important;
+    min-height: 0 !important;
+    inset: auto auto auto 12px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 3px 10px !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    z-index: 9999 !important;
+    box-sizing: border-box !important;
+  }
+</style>
+
+</body></html>
